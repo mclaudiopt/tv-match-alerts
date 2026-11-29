@@ -24,6 +24,10 @@ function when(days, hour) {
   d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0);
   return d.toISOString();
 }
+function todayPt() {
+  var d = new Date();
+  return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
+}
 function serve(opt, cb) {
   if (/api\.ipma\.pt/.test(opt.host)) {
     var list = [
@@ -35,7 +39,7 @@ function serve(opt, cb) {
   }
   if (/prociv\.gov\.pt/.test(opt.host)) {
     var html = '<div class="box-avisos">' +
-      "<div class=\"Tipo\">Ativo</div><div class=\"fs-14\">20.11.2026</div>" +
+      "<div class=\"Tipo\">Ativo</div><div class=\"fs-14\">" + todayPt() + "</div>" +
       "<p class=h3-style mt-0\">Aviso 22 | Chuva persistente</p>" +
       "window.location.href='/pt/avisos-a-populacao/aviso-22-chuva-persistente/'" +
       '</div><div class="box-avisos"><div class="Tipo">Arquivo</div><div class="fs-14">01.01.2026</div>' +
@@ -44,8 +48,8 @@ function serve(opt, cb) {
   }
   if (/noticiasaominuto/.test(opt.host)) {
     var xml = '<?xml version="1.0"?><rss><channel>' +
-      '<item><title>Incendio em Lisboa: evacuação de moradores</title><link>http://nm/1</link></item>' +
-      '<item><title>Seleção Nacional treina normalmente</title><link>http://nm/2</link></item></channel></rss>';
+      '<item><title>Incendio em Lisboa: evacuação de moradores</title><link>http://nm/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
+      '<item><title>Seleção Nacional treina normalmente</title><link>http://nm/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>';
     return respond(cb, 200, xml);
   }
   if (opt.host === '127.0.0.1' && /notification-center/.test(opt.path)) {

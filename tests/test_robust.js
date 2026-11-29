@@ -35,7 +35,7 @@ function scoreboard() {
 function rss(prefix, n) {
   var s = '<?xml version="1.0"?><rss><channel>';
   for (var i = 0; i < n; i++) {
-    s += '<item><title>' + prefix + ' ' + (i + 1) + '</title><link>http://' + prefix + '/' + i + '</link></item>';
+    s += '<item><title>' + prefix + ' ' + (i + 1) + '</title><link>http://' + prefix + '/' + i + '</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>';
   }
   return s + '</channel></rss>';
 }

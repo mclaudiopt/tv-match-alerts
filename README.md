@@ -326,6 +326,11 @@ No night quiet any more: the 23h-07h switch of weather and news was removed. Qui
 
 Goals and test goals send both crests (image = home, image2 = away) and highlight the side that scored, when the Notification Center lists those features. The look is the one chosen in the Shard; the effect shows in glass and panel.
 
+## 0.5.52
+
+- Nothing older than one hour is sent or shown: news by publication date, ANEPC notices of today for one hour, IPMA warnings while in force, a finished match leaves the dashboard 3 hours after kick-off.
+- The civil-protection test always sends a made-up notice; keywords match whole words; notices already seen survive a restart.
+
 ## 0.5.51
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.

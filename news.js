@@ -8,6 +8,10 @@ module.exports = function (env) {
     var banner = env.banner, addLog = env.addLog, cfg = env.cfg;
     var status = env.status, schedule = env.schedule, persistHistory = env.persistHistory;
     var newsSeen = {};             // feed id -> last seen item keys (persisted by the Shard)
+    var NEWS_MAX_AGE = 3600000, lineDate = 0;
+    // Published at most an hour ago; a headline without a readable date is not recent.
+    function ageOf(item) { var at = Date.parse(String(item.date || '')); return at > 0 ? Date.now() - at : Infinity; }
+    function recent(item) { return ageOf(item) <= NEWS_MAX_AGE; }
 
     function rssTag(block, name) {
         var re = new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>', 'i');
@@ -54,7 +58,8 @@ module.exports = function (env) {
             function fire() {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
                 banner(E.news + ' ' + TXT[c.lang].news + ' \u00B7 ' + feed.name, item.title, 'info', E.news, c.news.seconds,
-                    { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume });
+                    { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
+                        ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000) });
                 addLog('news', 'news', item.title);
                 budget.left--; sent++;
                 budget.lastAt = Date.now();
@@ -67,10 +72,10 @@ module.exports = function (env) {
     function fetchFeed(feed, c, manual, budget, cb) {
         getUrl(feed.url, {}, false, function (err, xml) {
             if (err) { addLog('news', 'error', feed.name + ': ' + err); return cb(0); }
-            var items = rssItems(xml, 5), seen = newsSeen[feed.id], i, fresh = [], keys;
-            if (!items.length) { return cb(0); }
-            if (!status.news.line) { status.news.line = items[0].title; status.news.state = feed.name; }
-            keys = items.map(function (x) { return x.key; });
+            var all = rssItems(xml, 30), items = all.filter(recent), seen = newsSeen[feed.id], i, fresh = [], keys;
+            if (!all.length) { return cb(0); }
+            if (!status.news.line && items.length) { status.news.line = items[0].title; status.news.state = feed.name; lineDate = Date.parse(items[0].date); }
+            keys = all.map(function (x) { return x.key; });
             if (!seen) {
                 // First read of a feed is a baseline: the headlines already there are marked as seen
                 // and not announced, so a restart (or a new install) does not repeat yesterday's news.
@@ -103,11 +108,19 @@ module.exports = function (env) {
         var c = cfg(), list = feedList(c);
         status.news.at = Date.now();
         status.news.error = '';
-        status.news.line = ''; status.news.state = '';   // do not keep the previous source on screen
+        status.news.line = ''; status.news.state = ''; lineDate = 0;   // do not keep the previous source on screen
         if (!list.length) { status.news.line = ''; status.news.state = ''; return schedule('news', 300000); }
         var i = 0, sentDone = false, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0 };
         function step() {
-            if (sentDone || i >= list.length) { persistHistory(false); return schedule('news', c.news.interval * 60000); }
+            if (sentDone || i >= list.length) {
+                if (manual && !sentDone) {
+                    // A test must show something: a made-up headline, never an old one.
+                    sentDone = true;
+                    sendNews([{ test: true, title: c.lang === 'pt' ? 'Teste de not\u00EDcias: isto \u00E9 apenas um teste.' : 'News test: this is only a test.' }],
+                        { name: c.lang === 'pt' ? 'Teste' : 'Test' }, c, budget, function () {});
+                }
+                persistHistory(false); return schedule('news', c.news.interval * 60000);
+            }
             var f = list[i++];
             fetchFeed(f, c, manual, budget, function (n) {
                 if (manual && n > 0) { sentDone = true; }
@@ -120,6 +133,7 @@ module.exports = function (env) {
     return {
         rssTag: rssTag, rssItems: rssItems, feedList: feedList, pollNews: pollNews,
         load: function (h) { newsSeen = h && typeof h === 'object' ? h : {}; },
+        lineDate: function () { return lineDate; },
         seen: function () { return newsSeen; },
         clear: function () { newsSeen = {}; },
         // Keep the persisted history small: at most 40 seen keys per feed.

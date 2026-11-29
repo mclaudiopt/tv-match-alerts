@@ -1,5 +1,5 @@
 {
-  "version": "0.30.3",
+  "version": "0.30.19",
   "modes": [
     "both",
     "banner",
@@ -22,8 +22,7 @@
     "alert",
     "rotation",
     "open",
-    "poweron",
-    "golo"
+    "poweron"
   ],
   "fields": [
     "message",
@@ -35,6 +34,7 @@
     "image",
     "image2",
     "highlight",
+    "imageFull",
     "app",
     "wallpaper",
     "theme",

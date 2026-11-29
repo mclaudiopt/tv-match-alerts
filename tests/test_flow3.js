@@ -58,12 +58,12 @@ function boards() {
 }
 var newsStage = 0;
 var feeds = {
-  rtp: ['<?xml version="1.0"?><rss><channel><item><title>RTP velha</title><link>http://r/1</link></item></channel></rss>',
-        '<?xml version="1.0"?><rss><channel><item><title>RTP nova</title><link>http://r/2</link></item><item><title>RTP velha</title><link>http://r/1</link></item></channel></rss>'],
-  cnn: ['<?xml version="1.0"?><rss><channel><item><title>CNN old</title><link>http://c/1</link></item></channel></rss>',
-        '<?xml version="1.0"?><rss><channel><item><title>CNN new</title><link>http://c/2</link></item><item><title>CNN old</title><link>http://c/1</link></item></channel></rss>'],
-  google: ['<?xml version="1.0"?><rss><channel><item><title>Clube velha</title><link>http://g/1</link></item></channel></rss>',
-           '<?xml version="1.0"?><rss><channel><item><title>Clube nova</title><link>http://g/2</link></item><item><title>Clube velha</title><link>http://g/1</link></item></channel></rss>']
+  rtp: ['<?xml version="1.0"?><rss><channel><item><title>RTP velha</title><link>http://r/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>',
+        '<?xml version="1.0"?><rss><channel><item><title>RTP nova</title><link>http://r/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item><item><title>RTP velha</title><link>http://r/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>'],
+  cnn: ['<?xml version="1.0"?><rss><channel><item><title>CNN old</title><link>http://c/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>',
+        '<?xml version="1.0"?><rss><channel><item><title>CNN new</title><link>http://c/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item><item><title>CNN old</title><link>http://c/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>'],
+  google: ['<?xml version="1.0"?><rss><channel><item><title>Clube velha</title><link>http://g/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>',
+           '<?xml version="1.0"?><rss><channel><item><title>Clube nova</title><link>http://g/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item><item><title>Clube velha</title><link>http://g/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>']
 };
 
 function serve(opt, cb) {

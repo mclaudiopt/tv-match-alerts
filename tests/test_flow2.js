@@ -37,12 +37,12 @@ var board = [
 ];
 var summary = { keyEvents: [] };
 var feedA = '<?xml version="1.0"?><rss><channel>' +
-  '<item><title>Manchete &amp; velha &#039;A&#039;</title><link>http://x/1</link></item>' +
+  '<item><title>Manchete &amp; velha &#039;A&#039;</title><link>http://x/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
   '</channel></rss>';
 var feedB = '<?xml version="1.0"?><rss><channel>' +
-  '<item><title>Manchete nova 2</title><link>http://x/3</link></item>' +
-  '<item><title>Manchete nova 1</title><link>http://x/2</link></item>' +
-  '<item><title>Manchete &amp; velha &#039;A&#039;</title><link>http://x/1</link></item>' +
+  '<item><title>Manchete nova 2</title><link>http://x/3</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
+  '<item><title>Manchete nova 1</title><link>http://x/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
+  '<item><title>Manchete &amp; velha &#039;A&#039;</title><link>http://x/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
   '</channel></rss>';
 var sportStep = 0, newsStep = 0, feeds = [feedA, feedB];
 var lastDetails = [];

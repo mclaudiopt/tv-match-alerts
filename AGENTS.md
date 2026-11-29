@@ -100,3 +100,5 @@ Goals and test goals send both crests (image = home, image2 = away) and highligh
 ## 0.5.51
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
+
+0.5.52: nothing older than one hour is sent or shown (see README.md).

@@ -29,8 +29,8 @@ function serve(opt, cb) {
     }] }));
   }
   if (/rtp/.test(opt.host)) {
-    var xml = '<?xml version="1.0"?><rss><channel><item><title>Velha</title><link>http://r/1</link></item>' +
-      (stage > 0 ? '<item><title>Nova</title><link>http://r/2</link></item>' : '') + '</channel></rss>';
+    var xml = '<?xml version="1.0"?><rss><channel><item><title>Velha</title><link>http://r/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' +
+      (stage > 0 ? '<item><title>Nova</title><link>http://r/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item>' : '') + '</channel></rss>';
     return respond(cb, 200, xml);
   }
   if (opt.host === '127.0.0.1' && /notification-center/.test(opt.path)) {

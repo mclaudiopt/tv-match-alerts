@@ -226,7 +226,12 @@ module.exports = function (ctx) {
     var allowedModes = ['banner', 'full', 'overlay'];   // grown from the hub's enums.mode
     var hasImage2 = false;          // NC 0.29+: hub offers image2 field for away logo
     var hasHighlight = false;       // NC 0.30+: hub offers highlight field for scoring team logo
-    var civAlerts = [], civSeen = {}, civAreas = {};
+    var civAlerts = [], civAreas = {};
+    // Civil protection memory, kept in ctx.config: when each notice was first seen, and which sources were read at least once.
+    var civSeen = {}, civBase = {}, civQuiet = false;
+    // Anything older than this is out of date: not sent, not shown. A match is given 2 hours to be played first.
+    var STALE_MS = 3600000, OVER_MS = STALE_MS + 2 * 3600000, CIV_SEEN_MAX = 200;
+    var weatherAt = 0;
 
     // Split providers: all HTTP and notification code stays in this file; the modules only keep
     // their own caches and expose plain ES5 functions. require() of a file inside the bundle is
@@ -528,6 +533,7 @@ module.exports = function (ctx) {
             if (snd) { body.sound = snd; }
         }
         if (opts.group === false) { body.group = false; }
+        if (opts.ttl >= 1) { body.ttl = Math.min(3600, Math.floor(opts.ttl)); }
         if (opts.volume >= 10 && opts.volume <= 100) { body.volume = opts.volume; }
         if (opts.theme === 'sport' || opts.theme === 'news') { body.theme = opts.theme; }
         // NC 0.8+: a PNG URL becomes the icon of the overlay bar; the emoji `icon` stays as fallback.
@@ -1034,7 +1040,9 @@ module.exports = function (ctx) {
         // A baseline written by an older version may lack `keys`. Treat it as an empty one instead
         // of throwing inside an async provider callback (which used to stall sport polling forever).
         if (prev && !prev.keys) { prev = { keys: {}, our: 0, opp: 0, state: prev.state || '' }; }
-        watchStatus[w.key] = { line: lineOf(m), state: m.desc, at: Date.now(), error: '' };
+        // A match finished more than an hour ago leaves the panel and the dashboard (the source gives the kick-off, not the end).
+        var kicked = Date.parse(m.date || ''), over = m.state === 'post' && kicked > 0 && Date.now() - kicked > OVER_MS;
+        watchStatus[w.key] = { line: over ? '' : lineOf(m), state: over ? '' : m.desc, at: Date.now(), error: '' };
         if (m.state === 'in' || m.state === 'post') {
             nextGame[w.key] = null;
             if (espn.clearHint(w.key)) { persistNextHints(); }
@@ -1254,7 +1262,7 @@ module.exports = function (ctx) {
     }
     function ipmaAlerts(c, cb) {
         getJson('api.ipma.pt', '/open-data/forecast/warnings/warnings_www.json', {}, function (err, list) {
-            if (err) { addLog('civ', 'error', 'IPMA: ' + err); return cb([]); }
+            if (err) { addLog('civ', 'error', 'IPMA: ' + err); return cb([], true); }
             var out = [], i, w, lv, end;
             for (i = 0; i < (list || []).length; i++) {
                 w = list[i] || {};
@@ -1262,7 +1270,7 @@ module.exports = function (ctx) {
                 lv = String(w.awarenessLevelID || '').toLowerCase();
                 if (lv !== 'yellow' && lv !== 'orange' && lv !== 'red') { continue; }
                 end = new Date(w.endTime).getTime();
-                if (end && end < Date.now() - 3600000) { continue; }
+                if (end && end <= Date.now()) { continue; }   // a warning stays while it is in force, however old
                 out.push({
                     id: '', source: 'IPMA', area: w.idAreaAviso, type: String(w.awarenessTypeName || ''),
                     level: lv, title: civLevelName(lv) + ' \u00B7 ' + String(w.awarenessTypeName || ''),
@@ -1276,7 +1284,7 @@ module.exports = function (ctx) {
     function anepcAlerts(c, cb) {
         if (!c.civ.anepc) { return cb([]); }
         getRaw('prociv.gov.pt', '/pt/avisos-a-populacao/', {}, false, function (err, html) {
-            if (err) { addLog('civ', 'error', 'ANEPC: ' + err); return cb([]); }
+            if (err) { addLog('civ', 'error', 'ANEPC: ' + err); return cb([], true); }
             var parts = String(html || '').split('<div class="box-avisos">'), out = [], i, p, href, when, title, day;
             for (i = 1; i < parts.length && out.length < 8; i++) {
                 p = parts[i];
@@ -1286,8 +1294,8 @@ module.exports = function (ctx) {
                 title = /<p class=h3-style[^>]*>([\s\S]*?)<\/p>/.exec(p);
                 if (!href) { continue; }
                 day = when ? clean(when[1], 20) : '';
-                // The ANEPC page still marks some very old notices as "Ativo"; keep the last 30 days.
-                if (day && parseEuroDate(day) && Date.now() - parseEuroDate(day) > 30 * 86400000) { continue; }
+                // The page marks old notices as "Ativo" and gives only a date: today's notices only.
+                if (parseEuroDate(day) !== new Date().setHours(0, 0, 0, 0)) { continue; }
                 title = title ? clean(stripTags(title[1]), 100) : '';
                 if (!title) {
                     // Some older cards have no <p> title; a slug would look ugly on the TV.
@@ -1302,21 +1310,77 @@ module.exports = function (ctx) {
             cb(out);
         });
     }
+    // Whole words only ("INEM" is not in "cinemas"); a plural "s" still counts.
+    function wordsOf(s) {
+        return ' ' + String(s || '').toLowerCase().replace(/[^0-9a-z\u00DF-\u00F6\u00F8-\u024F]+/g, ' ').trim() + ' ';
+    }
+    function hasWords(text, wanted) {
+        var all = wordsOf(text), w = wordsOf(wanted);
+        if (w.trim() === '') { return false; }
+        return all.indexOf(w) >= 0 || all.indexOf(w.slice(0, -1) + 's ') >= 0;
+    }
+    // Published at most an hour ago. Without a readable date nothing is treated as recent.
+    function isRecent(date) {
+        var at = Date.parse(String(date || ''));
+        return at > 0 && Date.now() - at <= STALE_MS;
+    }
+    // IPMA: while in force. ANEPC: one hour from the first sight. Headlines: one hour from publication.
+    function civCurrent(a) {
+        var end;
+        if (a.source === 'IPMA') { end = Date.parse(a.endsAt || ''); return !end || end > Date.now(); }
+        if (a.rss) { return isRecent(a.startsAt); }
+        return !civSeen[a.id] || Date.now() - civSeen[a.id] <= STALE_MS;
+    }
+    function loadCivSeen() {
+        var m = rawCfg().civMemory || {};
+        civSeen = m.seen && typeof m.seen === 'object' ? m.seen : {};
+        civBase = m.base && typeof m.base === 'object' ? m.base : {};
+    }
+    function persistCivSeen() {
+        var store = rawCfg(), keys = Object.keys(civSeen), i;
+        if (keys.length > CIV_SEEN_MAX) {
+            keys.sort(function (a, b) { return civSeen[b] - civSeen[a]; });   // only the oldest go
+            for (i = CIV_SEEN_MAX; i < keys.length; i++) { delete civSeen[keys[i]]; }
+        }
+        store.civMemory = { seen: civSeen, base: civBase };
+        try { ctx.config.set(store); }
+        catch (e) { addLog('civ', 'error', 'persist civil memory: ' + String(e && e.message || e)); }
+    }
+    // Called before anything is shown: what was current at the last poll may have gone stale since.
+    function expireLines() {
+        var now = Date.now(), before = civAlerts.length;
+        civAlerts = civAlerts.filter(civCurrent);
+        if (before !== civAlerts.length) {
+            status.civ.line = civAlerts.length ? civAlerts[0].title : '';
+            status.civ.state = civAlerts.length + (cfg().lang === 'pt' ? ' avisos' : ' alerts');
+        }
+        if (weatherAt && now - weatherAt > STALE_MS + 60000) { status.weather.line = ''; status.weather.state = ''; weatherAt = 0; }
+        if (newsApi.lineDate() && now - newsApi.lineDate() > STALE_MS) { status.news.line = ''; status.news.state = ''; }
+        // A watch that has not been read for an hour (source down) is no longer shown.
+        Object.keys(watchStatus).forEach(function (k) {
+            var w = watchStatus[k];
+            if (w.line && now - w.at > STALE_MS) {
+                if (status.sport.line === w.line) { status.sport.line = ''; }
+                w.line = ''; w.state = '';
+            }
+        });
+    }
     function civNewsAlerts(c, cb) {
         if (!c.civ.news) { return cb([]); }
         getUrl('https://www.noticiasaominuto.com/rss/ultima-hora', {}, false, function (err, xml) {
-            if (err) { addLog('civ', 'error', 'RSS: ' + err); return cb([]); }
-            var items = rssItems(xml, 30), words = c.civ.keywords.toLowerCase().split(','), out = [], i, j, title, hit;
+            if (err) { addLog('civ', 'error', 'RSS: ' + err); return cb([], true); }
+            var items = rssItems(xml, 30), words = c.civ.keywords.split(','), out = [], i, j, title, hit;
             for (i = 0; i < items.length && out.length < 6; i++) {
                 title = String(items[i].title || '');
+                if (!isRecent(items[i].date)) { continue; }
                 hit = false;
                 for (j = 0; j < words.length; j++) {
-                    if (words[j].trim() && title.toLowerCase().indexOf(words[j].trim()) >= 0) { hit = true; }
+                    if (hasWords(title, words[j])) { hit = true; }
                 }
                 if (!hit) { continue; }
                 out.push({
                     id: '', source: 'Not\u00EDcias ao Minuto', area: '', type: 'Ultima hora',
-                    level: 'warn', title: clean(title, 140), message: '',
+                    level: 'warn', title: clean(title, 140), message: '', rss: true,
                     startsAt: String(items[i].date || ''), endsAt: '', url: String(items[i].key || '')
                 });
             }
@@ -1332,7 +1396,7 @@ module.exports = function (ctx) {
         var msg = (a.message || a.type) + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,
-            { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow') ? '' : 'high', volume: c.civ.volume });
+            { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow' || a.rss) ? '' : 'high', volume: c.civ.volume, ttl: 3600 });
         addLog('civ', lv, title + ' - ' + msg);
     }
     function pollCiv(manual) {
@@ -1341,9 +1405,9 @@ module.exports = function (ctx) {
         status.civ.error = '';
         // A manual test must still show something when the module is switched off.
         if (!c.civ.enabled && !manual) { status.civ.line = ''; status.civ.state = ''; return schedule('civ', 300000); }
-        ipmaAlerts(c, function (ipma) {
-            anepcAlerts(c, function (anepc) {
-                civNewsAlerts(c, function (news) {
+        ipmaAlerts(c, function (ipma, ipmaFailed) {
+            anepcAlerts(c, function (anepc, anepcFailed) {
+                civNewsAlerts(c, function (news, newsFailed) {
                     var all = ipma.concat(anepc).concat(news), i, a, order = { red: 0, warn: 1, orange: 1, yellow: 2 };
                     for (i = 0; i < all.length; i++) {
                         a = all[i];
@@ -1351,38 +1415,36 @@ module.exports = function (ctx) {
                         if (order[a.level] == null) { order[a.level] = 3; }
                     }
                     all.sort(function (x, y) { return (order[x.level] - order[y.level]); });
-                    civAlerts = all.slice(0, 8);
+                    civAlerts = all.filter(civCurrent).slice(0, 8);
                     status.civ.line = civAlerts.length ? civAlerts[0].title : '';
                     status.civ.state = civAlerts.length + (c.lang === 'pt' ? ' avisos' : ' alerts');
-                    var first = civSeen.__init !== true, sent = 0;
-                    civSeen.__init = true;
+                    var sent = 0, src;
                     for (i = 0; i < civAlerts.length; i++) {
                         a = civAlerts[i];
                         if (!c.civ.levels[a.level] && a.level !== 'warn') { continue; }
                         if (!civSeen[a.id]) {
-                            civSeen[a.id] = true;
-                            if (!first || manual) { civAnnounce(a, c); sent++; }
+                            civSeen[a.id] = Date.now();
+                            src = a.rss ? 'RSS' : a.source;
+                            // The first successful read of a source is only a baseline.
+                            if (civBase[src] && !civQuiet) { civAnnounce(a, c); sent++; }
                         }
                     }
-                    if (manual && !sent) {
-                        // Unlike the real poll, the Test button must always produce a banner even
-                        // when every active warning was already announced (or none is active).
-                        var sample = null, sj;
-                        for (sj = 0; sj < civAlerts.length; sj++) {
-                            if (c.civ.levels[civAlerts[sj].level] || civAlerts[sj].level === 'warn') { sample = civAlerts[sj]; break; }
-                        }
-                        if (!sample) {
-                            sample = {
+                    if (!ipmaFailed) { civBase.IPMA = true; }
+                    if (c.civ.anepc && !anepcFailed) { civBase.ANEPC = true; }
+                    if (c.civ.news && !newsFailed) { civBase.RSS = true; }
+                    civQuiet = false;
+                    persistCivSeen();
+                    if (manual) {
+                        // The Test button always sends a made-up notice, never a real one.
+                        var sample = {
                                 level: 'orange', source: 'IPMA', type: c.lang === 'pt' ? 'Aviso de teste' : 'Test warning',
                                 title: c.lang === 'pt' ? 'Teste de prote\u00E7\u00E3o civil' : 'Civil protection test',
                                 message: c.lang === 'pt' ? 'Isto \u00E9 apenas um teste.' : 'This is only a test.', endsAt: ''
-                            };
-                        }
+                        };
                         civAnnounce(sample, c);
                         sent++;
                         addLog('test', 'civ', sample.title);
                     }
-                    if (Object.keys(civSeen).length > 120) { civSeen = { __init: true }; }
                     addLog('civ', 'poll', civAlerts.length + ' alerts, ' + sent + ' sent');
                     schedule('civ', c.civ.interval * 60000);
                 });
@@ -1541,6 +1603,7 @@ module.exports = function (ctx) {
                 return schedule('weather', 300000);
             }
             status.weather.error = ''; status.weather.line = wx.line; status.weather.state = wx.state;
+            weatherAt = Date.now();
             checkProactive(raw, place, c, w, manual, skip);
             if (skip) { addLog('weather', 'skip', w.when + ': ' + wx.line); }
             else {
@@ -1653,6 +1716,7 @@ module.exports = function (ctx) {
             bannerQueue.length = 0; sendTimes.length = 0; clearRetries();
             busy = { sport: false, weather: false, news: false, civ: false };
             loadHistory();
+            loadCivSeen();
             loadWeatherWarned();
             loadNextHints();
             // Restore the ids already warned before a restart/TV reboot.
@@ -1672,9 +1736,10 @@ module.exports = function (ctx) {
             Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
             busy = { sport: false, weather: false, news: false, civ: false };
             persistHistory(true);
-            newsApi.clear(); civSeen = {}; resetSport();
+            newsApi.clear(); civSeen = {}; civBase = {}; civAlerts = []; resetSport();
         },
         status: function () {
+            expireLines();
             var s = status.sport, hk = Object.keys(providerHealth), hs = [], i, h;
             for (i = 0; i < hk.length; i++) {
                 h = providerHealth[hk[i]];
@@ -1712,6 +1777,7 @@ module.exports = function (ctx) {
             if (sub === 'ui' && req.method === 'GET') { sendFile(res, 'ui.html', 'text/html; charset=utf-8'); return true; }
             if (sub === 'clearlog' && req.method === 'POST') { log.length = 0; sendJson(res, 200, { ok: true }); return true; }
             if (sub === 'state' && req.method === 'GET') {
+                expireLines();
                 sendJson(res, 200, { config: publicCfg(), status: status, watches: watchStatus, next: nextList(), civ: civAlerts,
                     lastSent: lastSent,
                     notify: { queued: bannerQueue.length, sentMinute: sendTimes.length }, health: providerHealth, log: log });
@@ -1720,6 +1786,7 @@ module.exports = function (ctx) {
             // Public endpoint for widgets / a mini-site. Unlike /state it carries no config,
             // no key flag, no feeds list and no log text beyond the last few lines.
             if (sub === 'last' && (req.method === 'GET' || req.method === 'OPTIONS')) {
+                expireLines();
                 sendPublicJson(res, 200, {
                     version: VERSION, at: Date.now(), historyAt: historyAt,
                     status: status, watches: watchStatus, next: nextList(),
@@ -2025,7 +2092,8 @@ module.exports = function (ctx) {
                     var sportReset = before.clubs !== JSON.stringify(c.football.clubs) || before.prov !== c.football.provider;
                     if (sportReset) { resetSport(); }
                     if (before.feeds !== c.news.feeds.join(',')) { newsApi.clear(); }
-                    if (before.civ !== JSON.stringify(c.civ)) { civSeen = {}; }
+                    // A new district or filter starts quietly; what was already seen stays seen.
+                    if (before.civ !== JSON.stringify(c.civ)) { civQuiet = true; }
                     sendJson(res, 200, { config: publicCfg() });
                     if (sportReset || (!rawBefore.modules || !rawBefore.modules.sport) && c.modules.sport) { kick('sport', 1000); }
                     if (before.place !== c.weather.place || before.custom !== JSON.stringify(c.weather.custom) ||

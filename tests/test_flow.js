@@ -39,8 +39,8 @@ var board = [
 var summary = { keyEvents: [] };
 var sportStep = 0, newsStep = 0;
 var feeds = [
-  '<?xml version="1.0"?><rss><channel><item><title>Primeira noticia</title><link>http://x/1</link></item></channel></rss>',
-  '<?xml version="1.0"?><rss><channel><item><title>Segunda noticia</title><link>http://x/2</link></item><item><title>Primeira noticia</title><link>http://x/1</link></item></channel></rss>'
+  '<?xml version="1.0"?><rss><channel><item><title>Primeira noticia</title><link>http://x/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>',
+  '<?xml version="1.0"?><rss><channel><item><title>Segunda noticia</title><link>http://x/2</link><pubDate>' + new Date().toUTCString() + '</pubDate></item><item><title>Primeira noticia</title><link>http://x/1</link><pubDate>' + new Date().toUTCString() + '</pubDate></item></channel></rss>'
 ];
 https.get = function (opt, cb) {
   setImmediate(function () {
