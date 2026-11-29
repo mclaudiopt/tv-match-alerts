@@ -226,6 +226,7 @@ module.exports = function (ctx) {
     var allowedModes = ['banner', 'full', 'overlay'];   // grown from the hub's enums.mode
     var hasImage2 = false;          // NC 0.29+: hub offers image2 field for away logo
     var hasHighlight = false;       // NC 0.30+: hub offers highlight field for scoring team logo
+    var hasSourceTime = false;      // NC 0.30.21+: hub shows when the source published it
     var civAlerts = [], civAreas = {};
     // Civil protection memory, kept in ctx.config: when each notice was first seen, and which sources were read at least once.
     var civSeen = {}, civBase = {}, civQuiet = false;
@@ -420,7 +421,22 @@ module.exports = function (ctx) {
             var features = d.features instanceof Array ? d.features : [];
             hasImage2 = features.indexOf('image2') >= 0;
             hasHighlight = features.indexOf('highlight') >= 0;
+            hasSourceTime = features.indexOf('sourceTime') >= 0;
         });
+    }
+    // `sourceTime` for the hub, from what the source says. A date and time with its zone becomes milliseconds; without a zone old Node
+    // would guess the zone, so only the date is kept. Anything else gives 0 (no field).
+    function sourceStamp(v) {
+        var m = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+\-]\d{2}:?\d{2})?)?$/.exec(String(v || ''));
+        if (!m) { return 0; }
+        if (!m[3]) { return m[1]; }
+        return Date.parse(m[0]) || 0;
+    }
+    // Open-Meteo gives the reading in the local time of the place, with its offset in seconds.
+    function readingStamp(time, offset) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(time || ''));
+        if (!m || typeof offset !== 'number') { return 0; }
+        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) - offset * 1000;
     }
     // Global rate limit across every module. The NC queue has only 5 slots and plays one sound per
     // 0.8 s, so flooding it hides important alerts. Excess banners wait in a small queue, but the
@@ -541,6 +557,7 @@ module.exports = function (ctx) {
         // NC 0.29+: away crest next to the home one; NC 0.30+: the crest of the scorer fades in and out.
         if (hasImage2 && opts.image2 && /^https?:\/\//.test(opts.image2) && opts.image2.length <= 290) { body.image2 = opts.image2; }
         if (hasHighlight && opts.highlight && body.image) { body.highlight = opts.highlight; }
+        if (hasSourceTime && opts.sourceTime) { body.sourceTime = opts.sourceTime; }
         // NC 0.13+: high priority goes first and is shown even during quiet hours (civil protection).
         if (opts.priority === 'high') { body.priority = 'high'; }
         var item = { text: JSON.stringify(body), high: opts.priority === 'high' };
@@ -614,7 +631,9 @@ module.exports = function (ctx) {
             image: img,
             image2: img2,
             highlight: hl,
-            volume: w.volume
+            volume: w.volume,
+            // The time of the event when the provider gives it; the scheduled kick-off only for the kick-off alert. Tests have neither.
+            sourceTime: sourceStamp(ex.at) || (kind === 'start' ? sourceStamp(m.date) : 0)
         });
         addLog('sport', kind, title + ' - ' + msg);
     }
@@ -1009,7 +1028,7 @@ module.exports = function (ctx) {
         var side = ev.teamId === m.home.id ? m.home : m.away;
         var mine = ev.teamId === w.teamId;
         var team = mine ? w.name : side.short;
-        var ex = { player: ev.player, minute: ev.minute, detail: ev.detail, team: team };
+        var ex = { player: ev.player, minute: ev.minute, detail: ev.detail, team: team, at: ev.at };
         if (ev.kind === 'goal') {
             if (!once('ev|' + m.id + '|' + evKey(ev))) { return; }
             announce(mine ? 'goal' : 'against', w, m, ex); return;
@@ -1387,7 +1406,13 @@ module.exports = function (ctx) {
             cb(out);
         });
     }
-    function civAnnounce(a, c) {
+    // ANEPC gives only the date of the notice and the headlines their publication date. IPMA gives only the period in force: nothing.
+    function civStamp(a) {
+        var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(a.startsAt || ''));
+        if (a.rss) { return Date.parse(a.startsAt || '') || 0; }
+        return a.source === 'ANEPC' && m ? m[3] + '-' + m[2] + '-' + m[1] : 0;
+    }
+    function civAnnounce(a, c, test) {
         var lv = a.level, icon = (lv === 'red') ? E.no : E.warn;
         var level = (lv === 'red') ? 'alert' : (lv === 'orange' ? 'warn' : 'info');
         var mode = (lv === 'yellow') ? 'banner' : c.civ.mode;
@@ -1396,7 +1421,8 @@ module.exports = function (ctx) {
         var msg = (a.message || a.type) + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,
-            { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow' || a.rss) ? '' : 'high', volume: c.civ.volume, ttl: 3600 });
+            { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow' || a.rss) ? '' : 'high', volume: c.civ.volume, ttl: 3600,
+              sourceTime: test ? 0 : civStamp(a) });
         addLog('civ', lv, title + ' - ' + msg);
     }
     function pollCiv(manual) {
@@ -1426,7 +1452,7 @@ module.exports = function (ctx) {
                             civSeen[a.id] = Date.now();
                             src = a.rss ? 'RSS' : a.source;
                             // The first successful read of a source is only a baseline.
-                            if (civBase[src] && !civQuiet) { civAnnounce(a, c); sent++; }
+                            if (civBase[src] && !civQuiet) { civAnnounce(a, c, manual); sent++; }
                         }
                     }
                     if (!ipmaFailed) { civBase.IPMA = true; }
@@ -1441,7 +1467,7 @@ module.exports = function (ctx) {
                                 title: c.lang === 'pt' ? 'Teste de prote\u00E7\u00E3o civil' : 'Civil protection test',
                                 message: c.lang === 'pt' ? 'Isto \u00E9 apenas um teste.' : 'This is only a test.', endsAt: ''
                         };
-                        civAnnounce(sample, c);
+                        civAnnounce(sample, c, true);
                         sent++;
                         addLog('test', 'civ', sample.title);
                     }
@@ -1515,7 +1541,9 @@ module.exports = function (ctx) {
             var line = place.name + ': ' + (tomorrow ? t.tomorrow + ' ' : temp + '\u00B0C, ') + wxText(code, lang) +
                 '. Max ' + hi + '\u00B0 / Min ' + lo + '\u00B0. ' + t.rain + ' ' + rain + '%';
             var icon = (code >= 51) ? E.rain : ((code || 0) <= 1 ? E.sun : E.cloud);
-            cb(null, { line: line, state: wxText(code, lang), icon: icon, rain: rain }, d);
+            // Tomorrow's forecast carries no reading or issue time.
+            cb(null, { line: line, state: wxText(code, lang), icon: icon, rain: rain,
+                at: tomorrow ? 0 : readingStamp(cur.time, d.utc_offset_seconds) }, d);
         });
     }
     function ipmaWeather(place, tomorrow, lang, cb) {
@@ -1539,7 +1567,7 @@ module.exports = function (ctx) {
                     Math.round(parseFloat(row.tMax) || 0) + '\u00B0 / Min ' + Math.round(parseFloat(row.tMin) || 0) +
                     '\u00B0. ' + desc + '. ' + TXT[lang].rain + ' ' + rain + '%';
                 var icon = (rain >= 60) ? E.rain : E.cloud;
-                cb(null, { line: line, state: desc, icon: icon, rain: rain }, d);
+                cb(null, { line: line, state: desc, icon: icon, rain: rain, at: sourceStamp(d.dataUpdate) }, d);
             });
         });
     }
@@ -1612,7 +1640,7 @@ module.exports = function (ctx) {
                 var short = place.name.replace(/\s*\([^)]*\)$/, '');
                 banner(wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short, wx.line,
                     (wx.rain >= 60 ? 'warn' : 'info'), wx.icon, w.seconds,
-                    { category: 'weather', sound: w.sound || '', mode: w.mode, volume: w.volume });
+                    { category: 'weather', sound: w.sound || '', mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at });
                 addLog('weather', 'weather', wx.line);
             }
             schedule('weather', w.interval * 60000);

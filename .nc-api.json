@@ -1,5 +1,5 @@
 {
-  "version": "0.30.19",
+  "version": "0.30.21",
   "modes": [
     "both",
     "banner",
@@ -34,7 +34,7 @@
     "image",
     "image2",
     "highlight",
-    "imageFull",
+    "sourceTime",
     "app",
     "wallpaper",
     "theme",

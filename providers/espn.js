@@ -56,7 +56,8 @@ module.exports = function (env) {
             minute: (d.clock && d.clock.displayValue) || '',
             player: player,
             detail: String(q.displayName || q.fullName || q.shortName || ''),
-            text: String(d.text || typ)
+            text: String(d.text || typ),
+            at: String(d.wallclock || '')          // when it happened (summary key events only)
         };
     }
     function espnEvents(items) {

@@ -59,7 +59,9 @@ module.exports = function (env) {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
                 banner(E.news + ' ' + TXT[c.lang].news + ' \u00B7 ' + feed.name, item.title, 'info', E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
-                        ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000) });
+                        ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
+                        // The publication date of the headline; never in a test.
+                        sourceTime: budget.manual || item.test ? 0 : Date.parse(item.date) || 0 });
                 addLog('news', 'news', item.title);
                 budget.left--; sent++;
                 budget.lastAt = Date.now();
@@ -110,7 +112,7 @@ module.exports = function (env) {
         status.news.error = '';
         status.news.line = ''; status.news.state = ''; lineDate = 0;   // do not keep the previous source on screen
         if (!list.length) { status.news.line = ''; status.news.state = ''; return schedule('news', 300000); }
-        var i = 0, sentDone = false, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0 };
+        var i = 0, sentDone = false, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0, manual: !!manual };
         function step() {
             if (sentDone || i >= list.length) {
                 if (manual && !sentDone) {
