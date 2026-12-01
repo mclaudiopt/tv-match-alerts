@@ -601,7 +601,7 @@ module.exports = function (ctx) {
         else if (kind === 'against') {
             title = t.against + (ex.team || '?');
             if (ex.player) { title += ' ' + clean(ex.player, 16); }
-            level = 'warn'; icon = E.net;
+            level = 'warn'; icon = E.net; s = w.goalSeconds;   // a goal stays on screen as long as ours
         }
         else if (kind === 'cardY') { title = t.cardY + (ex.team ? ' \u00B7 ' + ex.team : ''); level = 'warn'; icon = E.yellow; }
         else if (kind === 'cardR') { title = t.cardR + (ex.team ? ' \u00B7 ' + ex.team : ''); level = 'alert'; icon = E.red; }

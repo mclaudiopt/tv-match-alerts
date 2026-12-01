@@ -93,7 +93,8 @@ function call(shard, sub, body) {
     shard.route(req, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 150); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 150); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg + ' :: ' + JSON.stringify(sent)); } console.log('ok - ' + msg); }
 async function poll(shard, name, ms) { offset += 70000; await call(shard, 'poll', { module: name }); await wait(ms); }
 async function test(shard, kind) { sent = []; await call(shard, 'test', { kind: kind }); await wait(1500); }   // the Shard spaces banners by 1 s

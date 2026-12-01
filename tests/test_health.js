@@ -43,7 +43,8 @@ function req(sub, method, body) {
     shard.route(r, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 100); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 100); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 
 (async function () {

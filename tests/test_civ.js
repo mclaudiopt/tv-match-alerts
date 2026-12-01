@@ -89,7 +89,8 @@ function get(sub) {
       { writeHead: function () {}, end: function (p) { resolve(JSON.parse(p)); } }, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 150); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 150); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 
 (async function () {

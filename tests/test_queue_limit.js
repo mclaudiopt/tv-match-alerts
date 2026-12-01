@@ -44,7 +44,8 @@ function req(shard, sub, method, body) {
     shard.route(r, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 50); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 50); }
 function logText(st) { return (st.log || []).map(function (x) { return x.text; }).join('\n'); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 

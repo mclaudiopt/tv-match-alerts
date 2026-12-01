@@ -103,6 +103,8 @@ Dois emblemas (casa e fora) e destaque de quem marcou, nos golos reais e nos tes
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
 
+0.5.54: a goal against stays on screen as long as our goal; tidier settings panel; steadier tests (see README.md).
+
 0.5.53: alerts carry sourceTime (when the source published) if the Notification Center supports it (see README.md).
 
 0.5.52: nothing older than one hour is sent or shown (see README.md).

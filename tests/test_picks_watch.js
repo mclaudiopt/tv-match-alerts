@@ -60,7 +60,7 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
 (async function () {
   shard.start();
   await post('poll', { module: 'sport' });
-  await new Promise(function (r) { setTimeout(r, 150); });
+  await require('./after_replies')(150);
   var st = await get('state');
   var keys = Object.keys(st.watches);
   console.log(JSON.stringify(st.watches, null, 1));

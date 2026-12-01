@@ -68,7 +68,8 @@ function req(sub, method, body) {
 }
 function post(sub, body) { return req(sub, 'POST', body); }
 function get(sub) { return req(sub, 'GET'); }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 80); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 80); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 
 (async function () {

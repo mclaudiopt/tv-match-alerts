@@ -129,7 +129,8 @@ function get(sub) {
     shard.route({ method: 'GET', on: function () {} }, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 120); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 120); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 function titles() { return sent.map(function (x) { return x.title + ' | ' + x.message; }); }
 

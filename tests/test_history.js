@@ -66,7 +66,8 @@ function post(shard, sub, body) {
     shard.route(req, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 200); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 200); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
 async function poll(shard, mod) { await post(shard, 'poll', { module: mod }); await wait(700); }
 

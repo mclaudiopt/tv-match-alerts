@@ -87,7 +87,8 @@ function post(sub, body) {
     shard.route(req, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 70); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 70); }
 function settle() { return wait(2300); }
 function title(i) { return sent[i] ? (sent[i].title + ' | ' + sent[i].message) : ''; }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }

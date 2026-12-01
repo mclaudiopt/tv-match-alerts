@@ -97,7 +97,8 @@ function post(sub, body) {
     shard.route(req, res, sub);
   });
 }
-function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 80); }); }
+var afterReplies = require('./after_replies');
+function wait(ms) { return afterReplies(ms || 80); }
 // The Shard spaces banners at least 1 s apart and news headlines another 1 s apart.
 function settle() { return wait(2300); }
 function show(label) {

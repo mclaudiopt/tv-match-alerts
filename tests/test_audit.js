@@ -57,11 +57,19 @@ function call(sub, method, body, url) {
 }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 100); }); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
+// The poll route answers before the provider replies have been analysed, so a fixed pause loses
+// the race whenever the PC stalls for longer than it. Read the state until the watch is there;
+// after 5 s the state is returned as it is and the assertion below fails.
+async function analysed(id) {
+  var deadline = Date.now() + 5000, st = await call('state', 'GET');
+  while (!st.body.watches[id] && Date.now() < deadline) { await wait(20); st = await call('state', 'GET'); }
+  return st;
+}
 
 (async function () {
   shard.start();
-  await call('poll', 'POST', { module: 'sport' }); await wait();
-  var st = await call('state', 'GET');
+  await call('poll', 'POST', { module: 'sport' });
+  var st = await analysed('other:f1:r1');
   assert(st.body.watches['other:f1:r1'], 'the valid race watch was analysed');
   assert(st.body.watches['other:f1:stale'] && st.body.watches['other:f1:stale'].line === '',
     'a stale race id does not follow the first race on the board');

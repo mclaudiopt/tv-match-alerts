@@ -25,7 +25,8 @@ global.clearTimeout = function (t) { if (t && t.f) { t.off = true; return; } rea
 var factory = require('../index.js');
 var store = { modules: { sport: false, weather: false, news: false }, civ: { enabled: false }, lang: 'en' };
 function make() { return factory({ config: { get: function () { return store; }, set: function (s) { store = s; } } }); }
-function pause() { return new Promise(function (r) { realTimeout(r, 40); }); }
+var afterReplies = require('./after_replies');
+function pause() { return afterReplies(40); }
 function test(shard) {
   var r = { method: 'POST', on: function (e, f) { if (e === 'data') { this._d = f; } if (e === 'end') { var self = this; setImmediate(function () { self._d('{"kind":"goal"}'); f(); }); } }, destroy: function () {} };
   shard.route(r, { writeHead: function () {}, end: function () {} }, 'test');

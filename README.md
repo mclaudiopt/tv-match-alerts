@@ -326,6 +326,10 @@ No night quiet any more: the 23h-07h switch of weather and news was removed. Qui
 
 Goals and test goals send both crests (image = home, image2 = away) and highlight the side that scored, when the Notification Center lists those features. The look is the one chosen in the Shard; the effect shows in glass and panel.
 
+## 0.5.54
+
+0.5.54: a goal against stays on screen as long as our goal; tidier settings panel; steadier tests.
+
 ## 0.5.53
 
 0.5.53: alerts carry sourceTime (when the source published) if the Notification Center supports it.

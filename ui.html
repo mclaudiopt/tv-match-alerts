@@ -77,6 +77,12 @@ input[type=range] { width:100%; accent-color:var(--accent); }
 .dur { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--dim); }
 .dur span { flex:0 0 45%; }
 .dur b { flex:0 0 34px; text-align:right; color:var(--fg); }
+/* Settings: one control per line, short label on the left, control on the right. */
+.field { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin:4px 0; }
+.field > label { flex:1; min-width:0; font-size:13px; color:var(--muted); cursor:pointer; }
+.field > select { flex:0 0 52%; max-width:240px; }
+.fieldgroup { font-size:12px; font-weight:600; color:var(--dim); margin:12px 0 4px; }
+.fieldgroup:first-child { margin-top:0; }
 .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
 button.p, button.g, button.x { border-radius:var(--r); min-height:44px; padding:9px 14px; font-size:14px; font-weight:500; cursor:pointer; border:1px solid var(--control); background:var(--raised); color:var(--text); }
 button.p { background:var(--action); border-color:var(--action); color:#fff; }
@@ -95,13 +101,6 @@ button.fail { border-color:var(--bad); }
 .tag { font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:10px; padding:1px 7px; }
 .comps { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:2px 10px; margin:8px 0 2px; }
 .pick { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:9px; padding:7px 10px; margin-bottom:7px; background:var(--surface); }
-.simgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin-top:10px; }
-.simbtn { display:flex; align-items:center; gap:12px; text-align:left; padding:10px; border:1px solid var(--line); border-radius:11px; background:var(--surface); color:var(--fg); cursor:pointer; }
-.simbtn img { width:40px; height:40px; flex:none; }
-.simbtn b { display:block; font-size:14px; }
-.simbtn small { display:block; color:var(--dim); font-size:11px; }
-.simrow { display:flex; align-items:center; gap:6px; margin-top:8px; }
-.simrow select { width:auto; flex:1; }
 .pick span { flex:1; font-size:13px; }
 .small { font-size:11px; color:var(--dim); }
 details summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--dim); }
@@ -156,7 +155,7 @@ details.help > summary:hover { color:var(--text); }
 .inline-confirm .warnbtn, .inline-confirm button { border-color:var(--warn); background:var(--warn); color:#080f23; font-weight:600; }
 #toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; width:max-content; max-width:min(440px,calc(100% - 32px)); padding:8px 14px; border:1px solid var(--ok); border-radius:var(--r); background:rgba(16,28,53,.9); font-size:13px; overflow-wrap:anywhere; pointer-events:none; z-index:60; }
 #toast::before { content:""; width:14px; height:8px; flex:none; border-left:2px solid var(--ok); border-bottom:2px solid var(--ok); transform:rotate(-45deg); }
-#add-msg.ok, #pick-msg.ok, #sim-msg.ok, #weather-msg.ok, #civ-status.ok, #keymsg.ok { display:none; }
+#add-msg.ok, #pick-msg.ok, #weather-msg.ok, #civ-status.ok, #keymsg.ok { display:none; }
 .drawer { position:fixed; inset:0; background:rgba(0,8,35,.74); display:grid; grid-template-columns:1fr min(480px,100%); z-index:50; }
 .drawer .dlg { background:var(--surface); border-left:1px solid var(--border); padding:16px; overflow:auto; }
 .drawer .dhead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
@@ -502,6 +501,10 @@ table.matrix .switch { min-height:36px; }
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="generalCard">General</summary>
+        <div class="preview-card" style="margin-bottom:12px"><span class="preview-kicker" data-t="onTv">On the TV</span>
+          <p data-t="previewSetup">Each module sends its own alerts through the Notification Center.</p>
+          <div><span class="chip" id="pv-mod-sport">Sport</span><span class="chip" id="pv-mod-weather">Weather</span><span class="chip" id="pv-mod-news">News</span></div>
+        </div>
         <div class="modgrid">
           <div class="setting"><label for="m-sport" id="m-sport-name" data-t="sport">Sport</label><label class="switch"><input type="checkbox" role="switch" id="m-sport" aria-labelledby="m-sport-name"><span aria-hidden="true"></span></label></div>
           <div class="setting"><label for="m-weather" id="m-weather-name" data-t="weather">Weather</label><label class="switch"><input type="checkbox" role="switch" id="m-weather" aria-labelledby="m-weather-name"><span aria-hidden="true"></span></label></div>
@@ -515,78 +518,57 @@ table.matrix .switch { min-height:36px; }
 
     <div class="card wide">
       <details class="sec" open>
-        <summary data-t="notificationCard">Notification</summary>
-        <div class="layout">
-          <div class="stage">
-            <section class="panel">
-              <h2><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg><span data-t="preview">Preview</span></h2>
-              <div class="preview-card"><span class="preview-kicker" data-t="onTv">On the TV</span><b data-t="title">NEWS</b>
-                <p data-t="previewSetup">Each module sends its own alerts through the Notification Center.</p>
-                <div><span class="chip" id="pv-mod-sport">Sport</span><span class="chip" id="pv-mod-weather">Weather</span><span class="chip" id="pv-mod-news">News</span></div>
-              </div>
-              <details class="help"><summary data-t="previewHelp">What changes on the TV</summary><p data-t="previewHelpSetup">Only the modules switched on here can show banners. Nothing is drawn by this panel.</p></details>
-            </section>
+        <summary data-t="appearanceCard">Appearance and duration</summary>
+        <div class="grid">
+          <div>
+            <div class="fieldgroup" data-t="tabFootball">Football</div>
+            <div class="field"><label for="f-mode" data-t="mode">Mode</label><select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
+            <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
+            <div class="fieldgroup" data-t="tabOthers">Other sports</div>
+            <div class="field"><label for="o-mode" data-t="mode">Mode</label><select id="o-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="o-seconds" data-t="seconds">Banner (s)</label><input type="range" id="o-seconds" min="0" max="30"><b id="o-secondsv"></b></div>
           </div>
-          <div class="stack">
-            <details class="sec" open>
-              <summary data-t="tabFootball">Football</summary>
-              <div class="stack">
-                <label class="f" for="f-mode" data-t="mode">Mode</label>
-                <select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
-                <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
-                <label class="f" for="f-sound" data-t="sound">Sound</label>
-                <select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
-              </div>
-            </details>
-            <details class="sec">
-              <summary data-t="tabOthers">Other sports</summary>
-              <div class="stack">
-                <label class="f" for="o-mode" data-t="mode">Mode</label>
-                <select id="o-mode"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="o-seconds" data-t="seconds">Banner (s)</label><input type="range" id="o-seconds" min="0" max="30"><b id="o-secondsv"></b></div>
-                <label class="f" for="o-sound" data-t="sound">Sound</label>
-                <select id="o-sound"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="o-volume" data-t="volume">Volume</label><input type="range" id="o-volume" min="0" max="100" step="5"><b id="o-volumev"></b></div>
-              </div>
-            </details>
-            <details class="sec">
-              <summary data-t="weatherCard">Weather</summary>
-              <div class="stack">
-                <label class="f" for="w-mode" data-t="mode">Mode</label>
-                <select id="w-mode"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="w-seconds" data-t="seconds">Banner (s)</label><input type="range" id="w-seconds" min="0" max="30"><b id="w-secondsv"></b></div>
-                <label class="f" for="w-sound" data-t="sound">Sound</label>
-                <select id="w-sound"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="w-volume" data-t="volume">Volume</label><input type="range" id="w-volume" min="0" max="100" step="5"><b id="w-volumev"></b></div>
-              </div>
-            </details>
-            <details class="sec">
-              <summary data-t="tabNews">News</summary>
-              <div class="stack">
-                <label class="f" for="n-mode" data-t="mode">Mode</label>
-                <select id="n-mode"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="n-seconds" data-t="seconds">Banner (s)</label><input type="range" id="n-seconds" min="0" max="30"><b id="n-secondsv"></b></div>
-                <label class="f" for="n-sound" data-t="sound">Sound</label>
-                <select id="n-sound"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="n-volume" data-t="volume">Volume</label><input type="range" id="n-volume" min="0" max="100" step="5"><b id="n-volumev"></b></div>
-              </div>
-            </details>
-            <details class="sec">
-              <summary data-t="tabCiv">Civil protection</summary>
-              <div class="stack">
-                <label class="f" for="civ-mode" data-t="mode">Mode</label>
-                <select id="civ-mode"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="civ-seconds" data-t="seconds">Banner (s)</label><input type="range" id="civ-seconds" min="0" max="60"><b id="civ-secondsv"></b></div>
-                <label class="f" for="civ-sound" data-t="sound">Sound</label>
-                <select id="civ-sound"><option value="" data-t="ncDefault">Notification Center default</option></select>
-                <div class="dur"><label for="civ-volume" data-t="volume">Volume</label><input type="range" id="civ-volume" min="0" max="100" step="5"><b id="civ-volumev"></b></div>
-              </div>
-            </details>
+          <div>
+            <div class="fieldgroup" data-t="weatherCard">Weather</div>
+            <div class="field"><label for="w-mode" data-t="mode">Mode</label><select id="w-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="w-seconds" data-t="seconds">Banner (s)</label><input type="range" id="w-seconds" min="0" max="30"><b id="w-secondsv"></b></div>
+            <div class="fieldgroup" data-t="tabNews">News</div>
+            <div class="field"><label for="n-mode" data-t="mode">Mode</label><select id="n-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="n-seconds" data-t="seconds">Banner (s)</label><input type="range" id="n-seconds" min="0" max="30"><b id="n-secondsv"></b></div>
+            <div class="fieldgroup" data-t="tabCiv">Civil protection</div>
+            <div class="field"><label for="civ-mode" data-t="mode">Mode</label><select id="civ-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="civ-seconds" data-t="seconds">Banner (s)</label><input type="range" id="civ-seconds" min="0" max="60"><b id="civ-secondsv"></b></div>
           </div>
         </div>
         <div class="row"><button type="button" class="g" id="test-all" data-t="testAll">Test</button></div>
+      </details>
+    </div>
+
+    <div class="card wide">
+      <details class="sec" open>
+        <summary data-t="soundCard">Sound</summary>
+        <div class="grid">
+          <div>
+            <div class="fieldgroup" data-t="tabFootball">Football</div>
+            <div class="field"><label for="f-sound" data-t="sound">Sound</label><select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
+            <div class="fieldgroup" data-t="tabOthers">Other sports</div>
+            <div class="field"><label for="o-sound" data-t="sound">Sound</label><select id="o-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="o-volume" data-t="volume">Volume</label><input type="range" id="o-volume" min="0" max="100" step="5"><b id="o-volumev"></b></div>
+          </div>
+          <div>
+            <div class="fieldgroup" data-t="weatherCard">Weather</div>
+            <div class="field"><label for="w-sound" data-t="sound">Sound</label><select id="w-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="w-volume" data-t="volume">Volume</label><input type="range" id="w-volume" min="0" max="100" step="5"><b id="w-volumev"></b></div>
+            <div class="fieldgroup" data-t="tabNews">News</div>
+            <div class="field"><label for="n-sound" data-t="sound">Sound</label><select id="n-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="n-volume" data-t="volume">Volume</label><input type="range" id="n-volume" min="0" max="100" step="5"><b id="n-volumev"></b></div>
+            <div class="fieldgroup" data-t="tabCiv">Civil protection</div>
+            <div class="field"><label for="civ-sound" data-t="sound">Sound</label><select id="civ-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+            <div class="dur"><label for="civ-volume" data-t="volume">Volume</label><input type="range" id="civ-volume" min="0" max="100" step="5"><b id="civ-volumev"></b></div>
+          </div>
+        </div>
       </details>
     </div>
 
@@ -740,10 +722,9 @@ table.matrix .switch { min-height:36px; }
       wpTitle:"Advance warnings", wpEnable:"Enable", wpMinutes:"Look ahead", wRain:"Rain", wWind:"Wind", wHeat:"Heat", wStorm:"Thunderstorm",
       wpRainPct:"Rain %", wpWindKmh:"Wind km/h", wpHeatC:"Heat \u00B0C", wpStormCode:"Storm code \u2265",
       clubAlertsTitle:"Alerts for this club", custom:"custom", inherited:"inherited (global)", useGlobal:"Use global",
-      tabSim:"Test goals", simTitle:"Goal simulation", simNote:"One button per club. Sends a real (silent) notification through Notification Center.",
-      simEdit:"Edit the test clubs", simId:"ESPN id", simMsg:"Message", simColor:"Stripe colour", volume:"Volume", ncDefault:"Notification Center default",
+      volume:"Volume", ncDefault:"Notification Center default",
       lead:"Alerts on the TV, sent through the Notification Center.", preview:"Preview", onTv:"On the TV", previewHelp:"What changes on the TV",
-      previewSetup:"Each module sends its own alerts through the Notification Center.", previewHelpSetup:"Only the modules switched on here can show banners. Nothing is drawn by this panel.",
+      previewSetup:"Each module sends its own alerts through the Notification Center.",
       previewWeather:"The next weather alert will look like this.", previewHelpWeather:"The place and interval chosen here are used by every weather banner; style is in Settings.",
       previewNews:"New headlines appear as they arrive.", previewHelpNews:"Only headlines newer than the last check are announced, one source at a time.",
       previewSport:"Goals and match events use the style chosen in Settings.", previewHelpSport:"The selected club decides the crest, the name and which alerts are shown; style is in Settings.",
@@ -753,7 +734,7 @@ table.matrix .switch { min-height:36px; }
       findPlace:"Search by name", foundPlaces:"Results", thRoute:"Route", thUse:"Use", routeLast:"Public state, no key",
       routeTest:"Send one test banner", routePoll:"Check one module now", routeClear:"Empty the log",
       drawerTitle:"Details", close:"Close", del:"Delete", cancel:"Cancel", queued:"queued",
-      generalCard:"General", notificationCard:"Notification", soundCard:"Sound", backupCard:"Backup",
+      generalCard:"General", appearanceCard:"Appearance and duration", soundCard:"Sound", backupCard:"Backup",
       cfgShow:"Show config", cfgCopy:"Copy", cfgLoad:"Load config", cfgPaste:"Paste configuration (JSON)", cfgShown:"Config shown below.", cfgCopied:"Config copied.", cfgLoaded:"Config loaded.", cfgInvalid:"Invalid JSON.",
       resetCfg:"Reset", resetNote:"Reset discards edits in this panel and reloads what the Shard has saved.", settingsWord:"all settings", statusTitle:"Status", depTitle:"Dependencies", depNote:"Hub, app and service", linkTitle:"Connection", linkNote:"Panel to Shard",
       lastError:"Last error", noError:"None", logRecent:"Recently sent", refresh:"Refresh", styleInSettings:"Banner style, sound and volume are in Settings.",
@@ -801,10 +782,9 @@ table.matrix .switch { min-height:36px; }
       wpTitle:"Avisos antecipados", wpEnable:"Ativar", wpMinutes:"Anteced\u00EAncia", wRain:"Chuva", wWind:"Vento", wHeat:"Calor", wStorm:"Trovoada",
       wpRainPct:"Chuva %", wpWindKmh:"Vento km/h", wpHeatC:"Calor \u00B0C", wpStormCode:"C\u00F3digo trovoada \u2265",
       clubAlertsTitle:"Alertas deste clube", custom:"personalizados", inherited:"herdados (globais)", useGlobal:"Herdar globais",
-      tabSim:"Simular golos", simTitle:"Simula\u00E7\u00E3o de golos", simNote:"Um bot\u00E3o por clube. Envia uma notifica\u00E7\u00E3o real (sem som) pelo Notification Center.",
-      simEdit:"Editar clubes de teste", simId:"Id ESPN", simMsg:"Mensagem", simColor:"Cor da faixa", volume:"Volume", ncDefault:"Predefini\u00E7\u00E3o do Notification Center",
+      volume:"Volume", ncDefault:"Predefini\u00E7\u00E3o do Notification Center",
       lead:"Avisos na TV, enviados pelo Notification Center.", preview:"Pr\u00E9-visualiza\u00E7\u00E3o", onTv:"Na TV", previewHelp:"O que muda na TV",
-      previewSetup:"Cada m\u00F3dulo envia os seus avisos pelo Notification Center.", previewHelpSetup:"S\u00F3 os m\u00F3dulos ligados aqui podem mostrar avisos. Este painel n\u00E3o desenha nada na TV.",
+      previewSetup:"Cada m\u00F3dulo envia os seus avisos pelo Notification Center.",
       previewWeather:"O pr\u00F3ximo aviso de tempo ter\u00E1 este aspeto.", previewHelpWeather:"O local e o intervalo escolhidos aqui s\u00E3o usados em todos os avisos de tempo; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
       previewNews:"As manchetes novas aparecem \u00E0 medida que chegam.", previewHelpNews:"S\u00F3 s\u00E3o anunciadas manchetes mais recentes do que a \u00FAltima verifica\u00E7\u00E3o, uma fonte de cada vez.",
       previewSport:"Os golos e os eventos do jogo usam o estilo escolhido em Defini\u00E7\u00F5es.", previewHelpSport:"O clube escolhido decide o emblema, o nome e os alertas mostrados; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
@@ -814,7 +794,7 @@ table.matrix .switch { min-height:36px; }
       findPlace:"Procurar por nome", foundPlaces:"Resultados", thRoute:"Rota", thUse:"Uso", routeLast:"Estado p\u00FAblico, sem chave",
       routeTest:"Enviar um aviso de teste", routePoll:"Verificar um m\u00F3dulo agora", routeClear:"Esvaziar o registo",
       drawerTitle:"Detalhes", close:"Fechar", del:"Apagar", cancel:"Cancelar", queued:"na fila",
-      generalCard:"Geral", notificationCard:"Aviso", soundCard:"Som", backupCard:"C\u00F3pia",
+      generalCard:"Geral", appearanceCard:"Aspeto e dura\u00E7\u00E3o", soundCard:"Som", backupCard:"C\u00F3pia",
       cfgShow:"Mostrar config", cfgCopy:"Copiar", cfgLoad:"Carregar config", cfgPaste:"Colar configura\u00E7\u00E3o (JSON)", cfgShown:"Config apresentada abaixo.", cfgCopied:"Config copiada.", cfgLoaded:"Config carregada.", cfgInvalid:"JSON inv\u00E1lido.",
       resetCfg:"Repor", resetNote:"Repor descarta as altera\u00E7\u00F5es neste painel e recarrega o que o Shard guardou.", settingsWord:"todas as defini\u00E7\u00F5es", statusTitle:"Estado", depTitle:"Depend\u00EAncias", depNote:"Hub, app e servi\u00E7o", linkTitle:"Liga\u00E7\u00E3o", linkNote:"Painel ao Shard",
       lastError:"\u00DAltimo erro", noError:"Nenhum", logRecent:"Enviadas recentemente", refresh:"Atualizar", styleInSettings:"O estilo do aviso, o som e o volume est\u00E3o em Defini\u00E7\u00F5es.",
@@ -913,14 +893,12 @@ table.matrix .switch { min-height:36px; }
     alerts:"<path d=\"M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z\"/><path d=\"M10 21h4\"/>",
     style:"<path d=\"M4 7h16M4 17h16\"/><circle cx=\"9\" cy=\"7\" r=\"2\"/><circle cx=\"15\" cy=\"17\" r=\"2\"/>",
     provider:"<path d=\"M9 3v6M15 3v6M6 9h12v4a6 6 0 0 1-12 0V9z\"/><path d=\"M12 19v3\"/>",
-    simTitle:"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/>",
-    simEdit:"<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M14 6l4 4\"/>",
     picks:"<path d=\"M4 20V4M4 20h16\"/><path d=\"M8 16l4-5 3 2 4-6\"/>",
     now:"<path d=\"M3 12h4l3-7 4 14 3-7h4\"/>",
     diagTitle:"<path d=\"M4 5h16v14H4z\"/><path d=\"M8 10h8M8 14h5\"/>",
     techApi:"<path d=\"M9 7l-5 5 5 5M15 7l5 5-5 5\"/>",
     generalCard:"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>",
-    notificationCard:"<path d=\"M4 5h16v14H4z\"/><path d=\"M7 9h10M7 13h10M7 17h6\"/>",
+    appearanceCard:"<path d=\"M4 7h16M4 17h16\"/><circle cx=\"9\" cy=\"7\" r=\"2\"/><circle cx=\"15\" cy=\"17\" r=\"2\"/>",
     soundCard:"<path d=\"M4 9v6h4l5 4V5L8 9H4z\"/><path d=\"M17 9c1.5 1.6 1.5 4.4 0 6\"/>",
     backupCard:"<path d=\"M4 7h16v12H4z\"/><path d=\"M9 7V4h6v3M9 12h6M9 16h4\"/>",
     statusTitle:"<path d=\"M3 12h4l3-7 4 14 3-7h4\"/>",
