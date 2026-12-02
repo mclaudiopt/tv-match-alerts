@@ -103,6 +103,7 @@ Dois emblemas (casa e fora) e destaque de quem marcou, nos golos reais e nos tes
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
 
+0.5.55: news headlines reach the screen whole (the title is only the source, the headline goes in the message, up to 200 characters, cut at a word); tests for it. (see README.md).
 0.5.54: a goal against stays on screen as long as our goal; tidier settings panel; steadier tests (see README.md).
 
 0.5.53: alerts carry sourceTime (when the source published) if the Notification Center supports it (see README.md).

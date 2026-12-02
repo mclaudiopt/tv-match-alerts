@@ -245,7 +245,7 @@ module.exports = function (ctx) {
         getKey: function () { var k = rawCfg().keys || {}; return k.apifootball || ''; }
     });
     var newsApi = require('./news')({
-        getUrl: getUrl, clean: clean, stripTags: stripTags, byId: byId,
+        getUrl: getUrl, clean: clean, cutWord: cutWord, stripTags: stripTags, byId: byId,
         FEEDS: FEEDS, GN: GN, MAX_FEEDS: MAX_FEEDS, MAX_CLUBS: MAX_CLUBS,
         TXT: TXT, E: E, banner: banner, addLog: addLog,
         cfg: cfg, status: status, schedule: schedule, persistHistory: persistHistory,
@@ -286,6 +286,17 @@ module.exports = function (ctx) {
     // '' means "use the Notification Center default", never a hardcoded mode.
     function normMode(v, def) { return v === '' ? '' : (allowedModes.indexOf(v) >= 0 ? v : def); }
     function clean(s, max) { return String(s == null ? '' : s).replace(/[\x00-\x1f]/g, ' ').slice(0, max); }
+    // Cut at a word boundary and add an ellipsis: never longer than `max`, never inside a word and
+    // never between the two halves of an emoji. For text that has to fit whole on the screen.
+    function cutWord(s, max) {
+        var str = String(s == null ? '' : s), cut, sp;
+        if (str.length <= max) { return str; }
+        cut = str.slice(0, max > 1 ? max - 1 : 0);
+        if (cut && /[\uD800-\uDBFF]/.test(cut.charAt(cut.length - 1))) { cut = cut.slice(0, -1); }
+        sp = cut.lastIndexOf(' ');
+        if (sp > 0) { cut = cut.slice(0, sp); }
+        return cut + '\u2026';
+    }
     function sendJson(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
     // /api/last is meant for widgets and a small read-only site: allow cross-origin reads and
     // never include ctx.config, keys or any secret in the answer.
@@ -1370,7 +1381,7 @@ module.exports = function (ctx) {
         var now = Date.now(), before = civAlerts.length;
         civAlerts = civAlerts.filter(civCurrent);
         if (before !== civAlerts.length) {
-            status.civ.line = civAlerts.length ? civAlerts[0].title : '';
+            status.civ.line = civAlerts.length ? clean(civAlerts[0].title, 140) : '';
             status.civ.state = civAlerts.length + (cfg().lang === 'pt' ? ' avisos' : ' alerts');
         }
         if (weatherAt && now - weatherAt > STALE_MS + 60000) { status.weather.line = ''; status.weather.state = ''; weatherAt = 0; }
@@ -1399,7 +1410,7 @@ module.exports = function (ctx) {
                 if (!hit) { continue; }
                 out.push({
                     id: '', source: 'Not\u00EDcias ao Minuto', area: '', type: 'Ultima hora',
-                    level: 'warn', title: clean(title, 140), message: '', rss: true,
+                    level: 'warn', title: clean(title, 300), message: '', rss: true,
                     startsAt: String(items[i].date || ''), endsAt: '', url: String(items[i].key || '')
                 });
             }
@@ -1417,8 +1428,17 @@ module.exports = function (ctx) {
         var level = (lv === 'red') ? 'alert' : (lv === 'orange' ? 'warn' : 'info');
         var mode = (lv === 'yellow') ? 'banner' : c.civ.mode;
         var snd = (lv === 'yellow') ? '' : (c.civ.sound || '');
-        var title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source) + ' \u00B7 ' + a.title;
-        var msg = (a.message || a.type) + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
+        var title, msg, tail;
+        if (a.rss) {
+            // A headline is news, not a warning: the title is only the source and the whole headline
+            // goes in the message, followed by the type. banner() caps them at 40 and 200 chars.
+            title = a.source;
+            tail = a.type ? ' \u00B7 ' + a.type : '';
+            msg = cutWord(a.title, 200 - tail.length) + tail;
+        } else {
+            title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source) + ' \u00B7 ' + a.title;
+            msg = (a.message || a.type) + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
+        }
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,
             { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow' || a.rss) ? '' : 'high', volume: c.civ.volume, ttl: 3600,
@@ -1442,7 +1462,7 @@ module.exports = function (ctx) {
                     }
                     all.sort(function (x, y) { return (order[x.level] - order[y.level]); });
                     civAlerts = all.filter(civCurrent).slice(0, 8);
-                    status.civ.line = civAlerts.length ? civAlerts[0].title : '';
+                    status.civ.line = civAlerts.length ? clean(civAlerts[0].title, 140) : '';
                     status.civ.state = civAlerts.length + (c.lang === 'pt' ? ' avisos' : ' alerts');
                     var sent = 0, src;
                     for (i = 0; i < civAlerts.length; i++) {
@@ -1910,7 +1930,7 @@ module.exports = function (ctx) {
             if (sub === 'poll' && req.method === 'POST') {
                 readBody(req, function (raw) {
                     var b = {}; try { b = JSON.parse(raw) || {}; } catch (e) { b = {}; }
-                    if (b.module === 'sport' || b.module === 'civ' || b.module === 'weather' || b.module === 'news') { poll(b.module); }
+                    if (b.module === 'sport' || b.module === 'civ' || b.module === 'weather' || b.module === 'news') { poll(b.module, !!b.manual); }
                     else { poll('all'); }
                     sendJson(res, 200, { ok: true });
                 });

@@ -2,7 +2,7 @@
 // News module: public RSS feeds plus one Google News search per club with news enabled.
 // Plain ES5. The Shard injects the HTTP client, config, status, scheduler and the one notify path.
 module.exports = function (env) {
-    var getUrl = env.getUrl, clean = env.clean, stripTags = env.stripTags, byId = env.byId;
+    var getUrl = env.getUrl, clean = env.clean, cutWord = env.cutWord, stripTags = env.stripTags, byId = env.byId;
     var FEEDS = env.FEEDS, GN = env.GN, MAX_FEEDS = env.MAX_FEEDS, MAX_CLUBS = env.MAX_CLUBS;
     var TXT = env.TXT, E = env.E;
     var banner = env.banner, addLog = env.addLog, cfg = env.cfg;
@@ -13,15 +13,18 @@ module.exports = function (env) {
     function ageOf(item) { var at = Date.parse(String(item.date || '')); return at > 0 ? Date.now() - at : Infinity; }
     function recent(item) { return ageOf(item) <= NEWS_MAX_AGE; }
 
-    function rssTag(block, name) {
+    function rssTag(block, name, max) {
         var re = new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>', 'i');
         var m = re.exec(block);
-        return m ? clean(stripTags(m[1]), 180) : '';
+        return m ? clean(stripTags(m[1]), max || 180) : '';
     }
     function rssItems(xml, max) {
-        var blocks = (String(xml || '').match(/<item[\s\S]*?<\/item>/gi) || []), out = [], i;
+        var blocks = (String(xml || '').match(/<item[\s\S]*?<\/item>/gi) || []), out = [], i, title;
         for (i = 0; i < blocks.length && out.length < max; i++) {
-            out.push({ key: rssTag(blocks[i], 'link') || rssTag(blocks[i], 'title'), title: rssTag(blocks[i], 'title'), date: rssTag(blocks[i], 'pubDate') });
+            // The headline is kept long enough for the 200-char message; the dedupe key stays at the
+            // old 180 characters, so a restart does not announce the same item again.
+            title = rssTag(blocks[i], 'title', 300);
+            out.push({ key: rssTag(blocks[i], 'link') || clean(title, 180), title: title, date: rssTag(blocks[i], 'pubDate') });
         }
         return out;
     }
@@ -57,7 +60,8 @@ module.exports = function (env) {
             var delay = Math.max(0, NEWS_MIN_GAP - (Date.now() - budget.lastAt));
             function fire() {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
-                banner(E.news + ' ' + TXT[c.lang].news + ' \u00B7 ' + feed.name, item.title, 'info', E.news, c.news.seconds,
+                var msg = cutWord(item.title, 200);
+                banner(feed.name, msg, 'info', E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
                         // The publication date of the headline; never in a test.
@@ -76,7 +80,7 @@ module.exports = function (env) {
             if (err) { addLog('news', 'error', feed.name + ': ' + err); return cb(0); }
             var all = rssItems(xml, 30), items = all.filter(recent), seen = newsSeen[feed.id], i, fresh = [], keys;
             if (!all.length) { return cb(0); }
-            if (!status.news.line && items.length) { status.news.line = items[0].title; status.news.state = feed.name; lineDate = Date.parse(items[0].date); }
+            if (!status.news.line && items.length) { status.news.line = clean(items[0].title, 180); status.news.state = feed.name; lineDate = Date.parse(items[0].date); }
             keys = all.map(function (x) { return x.key; });
             if (!seen) {
                 // First read of a feed is a baseline: the headlines already there are marked as seen

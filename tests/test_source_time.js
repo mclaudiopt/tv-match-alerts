@@ -138,7 +138,8 @@ async function sport() {
   shard.stop();
   return { got: got, tested: tested };
 }
-function find(list, re) { return list.filter(function (n) { return re.test(n.title); })[0] || {}; }
+// A civil headline now lives in the message (the title is only the source), so look at both.
+function find(list, re) { return list.filter(function (n) { return re.test(n.title + ' | ' + n.message); })[0] || {}; }
 
 (async function () {
   var r = await news();
