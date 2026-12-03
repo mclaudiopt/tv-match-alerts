@@ -525,6 +525,7 @@ table.matrix .switch { min-height:36px; }
             <div class="field"><label for="f-mode" data-t="mode">Mode</label><select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
             <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
             <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
+            <div class="dur"><label for="f-alertdelay" data-t="alertdelay">Match alert delay (s)</label><input type="range" id="f-alertdelay" min="0" max="120"><b id="f-alertdelayv"></b></div>
             <div class="fieldgroup" data-t="tabOthers">Other sports</div>
             <div class="field"><label for="o-mode" data-t="mode">Mode</label><select id="o-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
             <div class="dur"><label for="o-seconds" data-t="seconds">Banner (s)</label><input type="range" id="o-seconds" min="0" max="30"><b id="o-secondsv"></b></div>
@@ -542,6 +543,32 @@ table.matrix .switch { min-height:36px; }
           </div>
         </div>
         <div class="row"><button type="button" class="g" id="test-all" data-t="testAll">Test</button></div>
+      </details>
+    </div>
+
+    <!-- Scene layout settings (hidden until the hub announces the 'scene' feature) -->
+    <div class="card wide" id="scene-layout-card" style="display:none">
+      <details class="sec" open>
+        <summary data-t="sceneLayout">Scene layout</summary>
+        <div class="grid">
+          <div>
+            <div class="fieldgroup">Football goal layout</div>
+            <div class="field"><label>Goal layout</label><select id="f-goal-layout"><option value="bar">Bar</option><option value="corner">Corner only</option><option value="bottom">Bottom bar</option><option value="panel">Panel</option></select></div>
+            <div class="dur"><label>Goal duration (s)</label><input type="range" id="f-goal-duration" min="0" max="60" value="12"><b id="f-goal-durationv"></b></div>
+            <div class="field"><label>Goal position</label><select id="f-goal-pos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
+            <div class="dur"><label>Goal size (%)</label><input type="range" id="f-goal-size" min="20" max="100" value="55"><b id="f-goal-sizev"></b></div>
+            <div class="dur"><label>Goal opacity (%)</label><input type="range" id="f-goal-opacity" min="20" max="100" value="55"><b id="f-goal-opacityv"></b></div>
+            <div class="setting"><label>Goal scoreboard</label><label class="switch"><input type="checkbox" id="f-goal-scoreboard" role="switch"><span aria-hidden="true"></span></label></div>
+          </div>
+          <div>
+            <div class="fieldgroup">News layout</div>
+            <div class="field"><label>News layout</label><select id="f-news-layout"><option value="bar">Bar</option><option value="panel">Panel with image</option><option value="latest">Latest</option><option value="full">Full screen</option></select></div>
+            <div class="dur"><label>News duration (s)</label><input type="range" id="f-news-duration" min="0" max="60" value="12"><b id="f-news-durationv"></b></div>
+            <div class="field"><label>News position</label><select id="f-news-pos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
+            <div class="dur"><label>News size (%)</label><input type="range" id="f-news-size" min="20" max="100" value="55"><b id="f-news-sizev"></b></div>
+            <div class="dur"><label>News opacity (%)</label><input type="range" id="f-news-opacity" min="20" max="100" value="55"><b id="f-news-opacityv"></b></div>
+          </div>
+        </div>
       </details>
     </div>
 
@@ -697,7 +724,7 @@ table.matrix .switch { min-height:36px; }
       a_pen:"Penalty awarded", a_penMiss:"Penalty missed or saved",
       a_start:"Kick-off", a_half:"Half-time", a_end:"Full time",
       a_start2:"Start", a_half2:"Half / period", a_end2:"End", a_score:"Score changes",
-      goalsec:"Goal banner (s)", othersec:"Other banners (s)", provider:"Provider",
+      goalsec:"Goal banner (s)", othersec:"Other banners (s)", alertdelay:"Match alert delay (s)", noDelay:"Now", provider:"Provider",
       apikey:"API-Football key (TV only)", testWith:"Test with", testgoal:"Test: goal", testag:"Test: goal against",
       testcard:"Test: card", teststart:"Test: kick-off", testend:"Test: full time", testscore:"Test: score",
       testNext:"Test: kick-off warning",
@@ -757,7 +784,7 @@ table.matrix .switch { min-height:36px; }
       a_pen:"Penalty marcado", a_penMiss:"Penalty falhado ou defendido",
       a_start:"In\u00EDcio do jogo", a_half:"Intervalo", a_end:"Fim do jogo",
       a_start2:"In\u00EDcio", a_half2:"Intervalo / per\u00EDodo", a_end2:"Fim", a_score:"Altera\u00E7\u00F5es do resultado",
-      goalsec:"Banner de golo (s)", othersec:"Outros banners (s)", provider:"Fornecedor",
+      goalsec:"Banner de golo (s)", othersec:"Outros banners (s)", alertdelay:"Atraso dos alertas de jogo (s)", noDelay:"Imediato", provider:"Fornecedor",
       apikey:"Chave API-Football (s\u00F3 na TV)", testWith:"Testar com", testgoal:"Teste: golo", testag:"Teste: golo sofrido",
       testcard:"Teste: cart\u00E3o", teststart:"Teste: in\u00EDcio", testend:"Teste: fim", testscore:"Teste: resultado",
       testNext:"Teste: aviso de jogo",
@@ -1186,6 +1213,8 @@ table.matrix .switch { min-height:36px; }
     fillMode($("f-mode"), c.football.mode);
     fillSound($("f-sound"), c.football.sound);
     range("f-goalsec", c.football.goalSeconds); range("f-othersec", c.football.otherSeconds); range("f-volume", c.football.volume);
+    range("f-alertdelay", c.football.alertDelay);
+    if (!c.football.alertDelay) { $("f-alertdelayv").textContent = tr("noDelay"); }
     $("f-next-enabled").checked = !!(c.football.nextGame && c.football.nextGame.enabled);
     $("f-next-minutes").value = String((c.football.nextGame && c.football.nextGame.minutes) || 0);
     var fb = document.querySelectorAll("[data-fb]"), i, k;
@@ -1305,6 +1334,7 @@ table.matrix .switch { min-height:36px; }
         provider: $("f-provider").value, clubs: clubs,
         alerts: { goal: fb.goal, against: fb.against, card: fb.card, sub: fb.sub, varNo: fb.varNo, penalty: fb.penalty, penMiss: fb.penMiss, start: fb.start, half: fb.half, end: fb.end },
         goalSeconds: parseInt($("f-goalsec").value, 10), otherSeconds: parseInt($("f-othersec").value, 10),
+      alertDelay: parseInt($("f-alertdelay").value, 10),
         sound: $("f-sound").value, mode: $("f-mode").value, volume: parseInt($("f-volume").value, 10),
         nextGame: { enabled: $("f-next-enabled").checked, minutes: parseInt($("f-next-minutes").value, 10) }
       },
@@ -1594,7 +1624,9 @@ table.matrix .switch { min-height:36px; }
     var t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "SELECT")) {
       dirty = true; updateSaveState();
-      if (t.id && t.id.indexOf("v") < 0 && $(t.id + "v")) { $(t.id + "v").textContent = t.value === "0" ? tr("ncDefault") : t.value; }
+      if (t.id && t.id.indexOf("v") < 0 && $(t.id + "v")) {
+        $(t.id + "v").textContent = t.value === "0" ? (t.id === "f-alertdelay" ? tr("noDelay") : tr("ncDefault")) : t.value;
+      }
     }
   }, true);
   document.body.addEventListener("change", function (e) {

@@ -11,7 +11,7 @@ runtime. The Shard keeps the id `match-alerts` so an existing installation keeps
   `refreshSounds()` calls `GET /api/api`, which 0.3.1 does not have, so sounds are simply omitted; sound, volume and the
   `theme`/`action` fields are ignored. `overlay` mode does not exist before **0.8.0** and falls back to `banner`.
 - `overlay`, adaptive sounds and per-section volume need Notification Center **0.8.0+**; the TVs in use here have
-  **0.16.0** (.7) and **0.17.1** (.3), installed from file. No catalog version offers `overlay` yet; PR #34 (0.6.1) does not.
+  **0.30.22**, installed from file. No catalog version offers `overlay` yet; PR #34 (0.6.1) does not.
 - `priority:"high"` for civil-protection warnings needs **0.13.0+**; on older versions the warning is still shown, just
   without the quiet-hours bypass.
 
@@ -325,6 +325,20 @@ No night quiet any more: the 23h-07h switch of weather and news was removed. Qui
 ## 0.5.50
 
 Goals and test goals send both crests (image = home, image2 = away) and highlight the side that scored, when the Notification Center lists those features. The look is the one chosen in the Shard; the effect shows in glass and panel.
+
+## 0.5.57 (2026-12-03)
+
+Five changes requested by the reviewer (PR 42), each covered by a test:
+
+1. **Retries via the queue** (`tests/test_nc_retry.js`): when the hub refuses with 429 or there is a network/5xx error, the notification goes back to the internal banner queue (the same one that limits to 4 per minute and 1 s gap) with a `notBefore` from `Retry-After`, instead of a separate timer. At most 3 attempts, never after the original `ttl`, and `stop()` empties the queue and its timer. A 400/403 is final; the category is kept on every attempt.
+2. **History only when changed** (`tests/test_persist_changed.js`): baselines, seen keys, civil memory and next-fixture hints are written to `ctx.config` only when their values really differ (recursive comparison, key order ignored). The per-match `at` refreshed on every poll is reused for identical baselines, so an unchanged poll writes nothing.
+3. **Query only user competitions** (`tests/test_user_comps.js`): the ESPN scoreboard is fetched only for the competitions saved in each followed club and for the chosen other sports. An explicitly empty competition list adds no requests; an old config without `comps` falls back to that club's league alone, never to all competitions of the country or of Europe.
+4. **Civil protection off by default** (`tests/test_civ_default.js`): a fresh install has `civ.enabled: false`. An installation that already saved a `civ` block keeps its own setting, including the old implicit "on" when the field was absent.
+5. **`store` constant in the tests** (`tests/test_nc_retry.js`): the test's config object is named `configStore` instead of `store`; behaviour is unchanged and a test asserts the retries never write it.
+
+## 0.5.56
+
+0.5.56: new setting "Match alert delay (s)" (0 to 120, default 0): goals, cards, half-time and full-time can be held back so the alert does not get ahead of the broadcast. A pure `matchView` function prepares the match data (two sides, event text and colour, event minute, club and competition emblems by address) for future layouts; nothing new is sent to the Notification Center yet, and a hidden layout card waits for the hub to announce the `scene` feature. The README no longer lists TV addresses.
 
 ## 0.5.55
 

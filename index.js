@@ -133,11 +133,15 @@ var MODES = [
 ];
 var DEFAULTS = {
     modules: { sport: true, weather: false, news: false },
-    // 0 / '' = "Predefinição do Notification Center": the field is not sent and the hub decides.
+    // 0 / '' = "Predefini\u00E7\u00E3o do Notification Center": the field is not sent and the hub decides.
     football: {
         provider: 'espn', clubs: [],
         alerts: { goal: true, against: true, card: true, sub: true, varNo: true, penalty: true, penMiss: true, start: true, half: true, end: true },
         goalSeconds: 0, otherSeconds: 0, sound: '', mode: '', volume: 0,
+        // Release match alerts this many seconds after the provider reports them. ESPN can run
+        // ahead of the broadcast (especially streaming), so a goal may otherwise be announced
+        // before the viewer sees it. 0 = announce straight away.
+        alertDelay: 0,
         nextGame: { enabled: true, minutes: 30 }
     },
     others: {
@@ -146,7 +150,7 @@ var DEFAULTS = {
         seconds: 0, sound: '', mode: '', volume: 0
     },
     civ: {
-        enabled: true, district: 'LRA',
+        enabled: false, district: 'LRA',
         levels: { yellow: false, orange: true, red: true },
         anepc: true, news: false,
         keywords: 'emerg\u00EAncia,estado de alerta,evacua\u00E7\u00E3o,corte,sismo,inc\u00EAndio,inunda\u00E7\u00E3o,acidente grave,INEM,GNR,PSP,fecho',
@@ -194,6 +198,31 @@ var TXT = {
     }
 };
 
+// What the match looks like for a layout: a pure function, nothing is sent. The Notification Center knows nothing of this;
+// the Shard turns the event into generic fields (two sides, a centre text, a label and its colour). ES5 only.
+var VIEW_EVENTS = {
+    goal: ['GOLO!', '16a34a'], against: ['GOLO SOFRIDO', 'c8102e'], varNo: ['GOLO ANULADO', 'c8102e'],
+    cardY: ['CART\u00C3O AMARELO', 'f5c400'], cardR: ['CART\u00C3O VERMELHO', 'c8102e'],
+    penalty: ['PENALTI', 'f5c400'], penMiss: ['PENALTI FALHADO', 'c8102e'], sub: ['SUBSTITUI\u00C7\u00C3O', '1b6dd8'],
+    start: ['IN\u00CDCIO', '16a34a'], half: ['INTERVALO', '1b6dd8'], end: ['FIM', '6b7280'], score: ['RESULTADO', '1b6dd8']
+};
+var LEAGUE_LOGOS = { 'por.1': '14' };   // ESPN league slug -> id of its logo (loaded at run time, never stored)
+function viewColour(c) { c = String(c == null ? '' : c).replace(/^#/, '').toLowerCase(); return /^[0-9a-f]{6}$/.test(c) ? c : ''; }
+function viewShort(t) { var s = String(t.short || '').replace(/s/g, '').slice(0, 4); return s || String(t.name || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(); }
+// `logoFor(id)` gives the address of a club emblem (or ''); `ex` is the event: { minute, side: 'home'|'away', league }.
+function matchView(m, kind, ex, logoFor) {
+    ex = ex || {}; m = m || {};
+    var ev = VIEW_EVENTS[kind] || VIEW_EVENTS.score, home = m.home || {}, away = m.away || {}, league = String(ex.league || m.league || '');
+    function side(t) { return { name: String(t.name || '').slice(0, 24), short: viewShort(t), value: String(t.score == null ? 0 : t.score).slice(0, 3), color: viewColour(t.color),
+        logo: typeof logoFor === 'function' ? String(logoFor(t.id) || '') : '' }; }
+    return {
+        left: side(home), right: side(away),
+        center: String(ex.minute != null && ex.minute !== '' ? ex.minute : (m.clock || '')).slice(0, 8),   // the time of the event, fixed: nobody counts it afterwards
+        label: ev[0], labelColor: ev[1], kind: kind,
+        highlight: ex.side === 'away' ? 'right' : (ex.side === 'home' ? 'left' : ''),
+        competition: { name: String(m.competition || '').slice(0, 24), logo: LEAGUE_LOGOS.hasOwnProperty(league) ? 'https://a.espncdn.com/i/leaguelogos/soccer/500/' + LEAGUE_LOGOS[league] + '.png' : '' }
+    };
+}
 module.exports = function (ctx) {
     var running = false, stopped = false;
     // Shown next to the panel title. Read once from the manifest so it cannot drift from the bundle.
@@ -202,6 +231,7 @@ module.exports = function (ctx) {
     var timers = { sport: null, weather: null, news: null, civ: null };
     var busy = { sport: false, weather: false, news: false, civ: false };
     var historyAt = 0;             // last time the history was written to ctx.config
+    var historySnapshot = null;    // deep copy of the last written history, for change detection
     var last = {};                 // "<watch>|<match>" -> baseline for score/state/events (persisted)
     var watchStatus = {};          // "<watch>" -> last line/state shown in the panel
     var seenEvent = {};            // dedupe across watches: two of my clubs in the same match (persisted)
@@ -457,24 +487,34 @@ module.exports = function (ctx) {
     var sendTimes = [], bannerQueue = [], bannerTimer = null;
     var lastSent = null;   // last notification the hub accepted, for the panel's "On the TV" preview
     // The Notification Center says whether it took the notification. A network error, a timeout, a 5xx, a 429 or an answer "failed" is tried again
-    // (3 times at most, waiting what the hub asks); a 400 or 403 is not. stop() cancels what still waits.
-    var NC_TRIES = 3, NC_WAIT = 30000, retryTimers = [];
-    function clearRetries() { retryTimers.forEach(function (t) { clearTimeout(t); }); retryTimers = []; }
-    function bannerSend(text, tries) {
+    // (3 times at most); a 400 or 403 is not. A retry goes back to the main banner queue (4/min, 1 s gap) with a `notBefore` taken from
+    // Retry-After: there is no private retry timer to cancel, and an item is never sent after its ttl. stop() empties the queue and its timer.
+    var NC_TRIES = 3, NC_WAIT = 30000, NC_RETRY_MAX = 300000;
+    // Match alerts can be held back so the announcement does not get ahead of the picture.
+    var alertDelayTimers = [];
+    function clearAlertDelays() { alertDelayTimers.forEach(function (t) { clearTimeout(t); }); alertDelayTimers = []; }
+    function ttlExpired(item) { return item.ttl > 0 && Date.now() - item.createdAt >= item.ttl * 1000; }
+    function requeueBanner(item) {
+        while (bannerQueue.length >= BANNER_QUEUE_MAX) {
+            bannerQueue.shift();
+            addLog('notify', 'queue', 'banner queue full (' + BANNER_QUEUE_MAX + '): oldest banner dropped');
+        }
+        bannerQueue.push(item);
+    }
+    function bannerSend(item) {
         if (stopped) { return; }
-        var done = false;
-        tries = tries || 0;
+        var text = item.text, tries = item.tries || 0, done = false;
         function fail(e, again) {
             if (done) { return; }
             done = true;
-            var retry = again > 0 && tries < NC_TRIES && !stopped;
-            addLog('notify', 'error', String(e && e.message || e || 'notify failed') + (retry ? ' (will try again)' : ''));
+            var retry = again > 0 && tries + 1 < NC_TRIES && !stopped && !ttlExpired(item);
+            addLog('notify', 'error', String(e && e.message || e || 'notify failed') + (retry ? ' (will retry via queue)' : ''));
             if (!retry) { return; }
-            var timer = setTimeout(function () {
-                retryTimers.splice(retryTimers.indexOf(timer), 1);
-                bannerSend(text, tries + 1);
-            }, again);
-            retryTimers.push(timer);
+            // Same notification, one more attempt. It re-enters the normal queue instead of using a
+            // private timer, so the 4/minute and 1 s rules still apply to every retry as well.
+            requeueBanner({ text: text, high: item.high, ttl: item.ttl, createdAt: item.createdAt,
+                tries: tries + 1, notBefore: Date.now() + Math.max(100, Math.min(again, NC_RETRY_MAX)) });
+            drainBannerQueue();
         }
         function answer(code, raw) {
             var j = null, wait;
@@ -525,20 +565,48 @@ module.exports = function (ctx) {
         var fired = bannerTimer;
         bannerTimer = null;
         clearTimeout(fired);
-        var now = Date.now(), wait;
+        var now = Date.now(), wait = 0, i, item, picked, retryWait;
         while (sendTimes.length && now - sendTimes[0] >= 60000) { sendTimes.shift(); }
         while (bannerQueue.length) {
             if (sendTimes.length >= BANNER_MAX_MIN) { break; }
             if (sendTimes.length && now - sendTimes[sendTimes.length - 1] < BANNER_GAP) { break; }
-            bannerSend(bannerQueue.shift().text);
+            // A notification whose ttl has passed is stale: never deliver it, not even a retry.
+            for (i = 0; i < bannerQueue.length; i++) {
+                if (ttlExpired(bannerQueue[i])) {
+                    bannerQueue.splice(i, 1);
+                    addLog('notify', 'queue', 'banner ttl expired, dropped');
+                    i--;
+                }
+            }
+            if (!bannerQueue.length) { break; }
+            // Retries carry a notBefore (Retry-After). Waiting ones must not block fresh banners.
+            picked = -1;
+            for (i = 0; i < bannerQueue.length; i++) {
+                if (!bannerQueue[i].notBefore || bannerQueue[i].notBefore <= now) { picked = i; break; }
+            }
+            if (picked < 0) { break; }
+            item = bannerQueue.splice(picked, 1)[0];
+            bannerSend(item);
             sendTimes.push(Date.now());
             now = Date.now();
         }
         if (bannerQueue.length) {
-            wait = sendTimes.length >= BANNER_MAX_MIN ?
-                Math.max(100, 60000 - (now - sendTimes[0])) :
-                Math.max(100, BANNER_GAP - (now - sendTimes[sendTimes.length - 1]));
-            bannerTimer = setTimeout(drainBannerQueue, wait);
+            if (sendTimes.length >= BANNER_MAX_MIN) { wait = Math.max(100, 60000 - (now - sendTimes[0])); }
+            else if (sendTimes.length) { wait = Math.max(100, BANNER_GAP - (now - sendTimes[sendTimes.length - 1])); }
+            // Wake up at the earliest Retry-After of the items that are still waiting.
+            for (i = 0; i < bannerQueue.length; i++) {
+                item = bannerQueue[i];
+                if (item.notBefore && item.notBefore > now) {
+                    retryWait = Math.max(100, item.notBefore - now);
+                    wait = wait ? Math.min(wait, retryWait) : retryWait;
+                }
+            }
+            if (wait) {
+                // A synchronous notify failure can re-enter this function and schedule a timer of
+                // its own; do not leave that handle behind when setting the next one.
+                clearTimeout(bannerTimer);
+                bannerTimer = setTimeout(drainBannerQueue, wait);
+            }
         }
     }
     // Notification Center 0.8.0: `source` labels the origin, `sound` plays a chime, `group:false`
@@ -571,10 +639,14 @@ module.exports = function (ctx) {
         if (hasSourceTime && opts.sourceTime) { body.sourceTime = opts.sourceTime; }
         // NC 0.13+: high priority goes first and is shown even during quiet hours (civil protection).
         if (opts.priority === 'high') { body.priority = 'high'; }
-        var item = { text: JSON.stringify(body), high: opts.priority === 'high' };
+        // `createdAt` and `ttl` travel with the item: a retry is never sent after the point where
+        // the notification stops being meaningful (the hub's ttl, or one hour when none was given).
+        var item = { text: JSON.stringify(body), high: opts.priority === 'high',
+            ttl: opts.ttl >= 1 ? Math.min(3600, Math.floor(opts.ttl)) : 3600,
+            createdAt: Date.now(), tries: 0, notBefore: 0 };
         if (item.high) {
             // Emergency notices never wait behind routine banners.
-            bannerSend(item.text);
+            bannerSend(item);
             sendTimes.push(Date.now());
             drainBannerQueue();
             return;
@@ -597,7 +669,27 @@ module.exports = function (ctx) {
         if (m.race) { return clean(m.desc + ' \u00B7 ' + m.home.name, 160); }
         return clean(m.home.name + ' ' + m.home.score + '-' + m.away.score + ' ' + m.away.name + (m.clock ? ' (' + m.clock + ')' : ''), 160);
     }
-    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, otherSeconds, sound, mode, lang }.
+    // Goals, cards, half-time and full time can be held back to match the broadcast; kick-off,
+    // substitutions, penalties, disallowed goals and score updates go out straight away. The
+    // Notification Center never sees the delay: it is entirely a Shard-side timer.
+    var DELAYED_KINDS = { goal: 1, against: 1, cardY: 1, cardR: 1, half: 1, end: 1 };
+    function sendAnnouncement(kind, w, title, msg, level, icon, seconds, opts) {
+        var delay = DELAYED_KINDS[kind] ? (w.alertDelay || 0) : 0;
+        if (delay <= 0) {
+            banner(title, msg, level, icon, seconds, opts);
+            addLog('sport', kind, title + ' - ' + msg);
+            return;
+        }
+        var timer = setTimeout(function () {
+            var i = alertDelayTimers.indexOf(timer);
+            if (i >= 0) { alertDelayTimers.splice(i, 1); }
+            if (stopped) { return; }
+            banner(title, msg, level, icon, seconds, opts);
+            addLog('sport', kind, title + ' - ' + msg);
+        }, delay * 1000);
+        alertDelayTimers.push(timer);
+    }
+    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, otherSeconds, sound, mode, lang, alertDelay }.
     function announce(kind, w, m, ex) {
         ex = ex || {};
         var t = TXT[w.lang], line = lineOf(m), s = w.otherSeconds, title = '', level = 'info', icon = '', msg = line;
@@ -633,7 +725,7 @@ module.exports = function (ctx) {
                 if (kind === 'goal' || kind === 'against') { hl = (kind === 'goal') === (String(m.home.id) === String(w.teamId)) ? 'image' : 'image2'; }
             }
         }
-        banner(title, msg, level, icon, s, {
+        sendAnnouncement(kind, w, title, msg, level, icon, s, {
             category: (kind === 'goal' || kind === 'against' || kind === 'score') ? 'goal' : 'sport',
             // The chosen sound name (or '' = hub default). Legacy boolean true was migrated to 'soft'.
             sound: w.sound || '',
@@ -646,7 +738,6 @@ module.exports = function (ctx) {
             // The time of the event when the provider gives it; the scheduled kick-off only for the kick-off alert. Tests have neither.
             sourceTime: sourceStamp(ex.at) || (kind === 'start' ? sourceStamp(m.date) : 0)
         });
-        addLog('sport', kind, title + ' - ' + msg);
     }
 
     var PROVIDERS = {
@@ -656,6 +747,8 @@ module.exports = function (ctx) {
 
     // ---- config ----------------------------------------------------------------------------------------------------------------
     function rawCfg() { return ctx.config.get() || {}; }
+    // A club is polled only in the competitions saved for it (an explicitly empty list stays empty). An old config
+    // that has no `comps` at all keeps the previous behaviour: the club's league, the cups of its country and the European ones.
     function compsForClub(league) {
         var lg = byId(COMPS, league), country = lg ? lg.country : '';
         var out = [], i;
@@ -669,11 +762,10 @@ module.exports = function (ctx) {
         var id = String(x.id || '');
         if (!/^\d{1,8}$/.test(id)) { return null; }
         var lg = byId(COMPS, String(x.league || ''));
-        var comps = [], i, src = Array.isArray(x.comps) ? x.comps : [];
+        var comps = [], i, src = Array.isArray(x.comps) ? x.comps : (lg ? compsForClub(lg.id) : []);
         for (i = 0; i < src.length && comps.length < MAX_COMPS; i++) {
             if (byId(COMPS, String(src[i])) && comps.indexOf(String(src[i])) < 0) { comps.push(String(src[i])); }
         }
-        if (!comps.length && lg) { comps = compsForClub(lg.id); }
         // Optional per-club overrides: when absent, the global football alerts apply.
         var alerts = null;
         if (x.alerts && typeof x.alerts === 'object') {
@@ -741,9 +833,11 @@ module.exports = function (ctx) {
         o.modules.weather = typeof m.weather === 'boolean' ? m.weather : d.modules.weather;
         o.modules.news = typeof m.news === 'boolean' ? m.news : d.modules.news;
 
-        var cv = r.civ && typeof r.civ === 'object' ? r.civ : {};
+        var savedCiv = !!(r.civ && typeof r.civ === 'object'), cv = savedCiv ? r.civ : {};
         o.civ = {
-            enabled: !(cv.enabled === false),
+            // A fresh install has civil protection off. An installation that already saved a `civ`
+            // block keeps exactly what it had, including the old implicit "on" without the field.
+            enabled: savedCiv ? !(cv.enabled === false) : d.civ.enabled,
             district: byId(CIV_AREAS, cv.district) ? cv.district : d.civ.district,
             levels: {}, anepc: !(cv.anepc === false), news: cv.news === true,
             keywords: clean(cv.keywords == null ? d.civ.keywords : cv.keywords, 220),
@@ -770,13 +864,15 @@ module.exports = function (ctx) {
             f = r.football;
         } else if (r.sport && typeof r.sport === 'object') {
             f = { provider: r.sport.provider, clubs: [], alerts: r.sport.on, goalSeconds: r.sport.goalSeconds,
-                otherSeconds: r.sport.otherSeconds, sound: r.sport.sound, mode: r.sport.mode };
+                otherSeconds: r.sport.otherSeconds, sound: r.sport.sound, mode: r.sport.mode,
+                alertDelay: r.sport.alertDelay };
             if (r.sport.teamId) {
                 f.clubs = [{ id: r.sport.teamId, name: r.sport.teamName, league: r.sport.league, news: false }];
             }
         } else if (r.teamId) {
             f = { provider: r.provider, clubs: [{ id: r.teamId, name: r.teamName, league: r.league, news: false }],
-                alerts: r.on, goalSeconds: r.goalSeconds, otherSeconds: r.otherSeconds, sound: r.sound, mode: r.mode };
+                alerts: r.on, goalSeconds: r.goalSeconds, otherSeconds: r.otherSeconds, sound: r.sound, mode: r.mode,
+                alertDelay: r.alertDelay };
         }
         o.football.provider = PROVIDERS.hasOwnProperty(f.provider) ? f.provider : d.football.provider;
         o.football.clubs = [];
@@ -791,6 +887,7 @@ module.exports = function (ctx) {
         });
         o.football.goalSeconds = clamp(f.goalSeconds, 0, 60, d.football.goalSeconds);
         o.football.otherSeconds = clamp(f.otherSeconds, 0, 30, d.football.otherSeconds);
+        o.football.alertDelay = clamp(f.alertDelay, 0, 120, d.football.alertDelay);
         o.football.sound = normSound(f.sound);
         o.football.mode = normMode(f.mode, d.football.mode);
         o.football.volume = clamp(f.volume, 0, 100, d.football.volume);
@@ -897,6 +994,7 @@ module.exports = function (ctx) {
                 alerts: cl.alerts || c.football.alerts, goalSeconds: c.football.goalSeconds,
                 otherSeconds: c.football.otherSeconds, sound: c.football.sound,
                 mode: c.football.mode, lang: c.lang, volume: c.football.volume,
+                alertDelay: c.football.alertDelay,
                 logo: logoFor('club', c.football.provider, 'soccer', cl.id)
             });
         }
@@ -911,6 +1009,7 @@ module.exports = function (ctx) {
                 alerts: c.others.alerts, goalSeconds: c.others.seconds,
                 otherSeconds: c.others.seconds, sound: c.others.sound,
                 mode: c.others.mode, lang: c.lang, volume: c.others.volume,
+                alertDelay: c.football.alertDelay,
                 logo: logoFor('other', 'espn', p.sport, p.teamId)
             });
         }
@@ -935,6 +1034,26 @@ module.exports = function (ctx) {
     // ---- persisted warnings and next-fixture hints -----------------------------------------------------------------------------
     // The warning must survive a Shard or TV restart: keep the already-warned fixture ids in
     // ctx.config (memory-only used to repeat the banner inside the pre-kick-off window).
+    // Only write to ctx.config when the content actually changed. Key order must not count as a
+    // change, so compare values recursively instead of comparing JSON strings.
+    function sameValue(a, b) {
+        var ka, kb, i;
+        if (a === b) { return true; }
+        if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { return false; }
+        if (Array.isArray(a) !== Array.isArray(b)) { return false; }
+        ka = Object.keys(a); kb = Object.keys(b);
+        if (ka.length !== kb.length) { return false; }
+        for (i = 0; i < ka.length; i++) {
+            if (!Object.prototype.hasOwnProperty.call(b, ka[i]) || !sameValue(a[ka[i]], b[ka[i]])) { return false; }
+        }
+        return true;
+    }
+    function configChanged(store, key, newValue) { return !sameValue(store[key], newValue); }
+    function withoutAt(v) {
+        var o = {}, k;
+        for (k in v) { if (k !== 'at' && v.hasOwnProperty(k)) { o[k] = v[k]; } }
+        return o;
+    }
     function persistNextWarned() {
         var store = rawCfg(), prev = store.nextNotified || {}, keys = Object.keys(nextWarned);
         var out = {}, i, list;
@@ -945,9 +1064,11 @@ module.exports = function (ctx) {
             out = {};
             for (i = 0; i < 20; i++) { out[list[i]] = prev[list[i]] || Date.now(); }
         }
-        store.nextNotified = out;
-        try { ctx.config.set(store); }
-        catch (e) { addLog('sport', 'error', 'persist warning: ' + String(e && e.message || e)); }
+        if (configChanged(store, 'nextNotified', out)) {
+            store.nextNotified = out;
+            try { ctx.config.set(store); }
+            catch (e) { addLog('sport', 'error', 'persist warning: ' + String(e && e.message || e)); }
+        }
     }
     function persistWeatherWarned() {
         var store = rawCfg(), prev = store.weatherNotified || {}, keys = Object.keys(weatherWarned);
@@ -959,9 +1080,11 @@ module.exports = function (ctx) {
             out = {};
             for (i = 0; i < 60; i++) { out[list[i]] = prev[list[i]] || Date.now(); }
         }
-        store.weatherNotified = out;
-        try { ctx.config.set(store); }
-        catch (e) { addLog('weather', 'error', 'persist alert: ' + String(e && e.message || e)); }
+        if (configChanged(store, 'weatherNotified', out)) {
+            store.weatherNotified = out;
+            try { ctx.config.set(store); }
+            catch (e) { addLog('weather', 'error', 'persist alert: ' + String(e && e.message || e)); }
+        }
     }
     function loadWeatherWarned() {
         var saved = rawCfg().weatherNotified || {}, k;
@@ -980,9 +1103,11 @@ module.exports = function (ctx) {
             hints = espn.hints();
         }
         for (i = 0; i < keys.length; i++) { out[keys[i]] = hints[keys[i]]; }
-        store.nextHints = out;
-        try { ctx.config.set(store); }
-        catch (e) { addLog('sport', 'error', 'persist next hints: ' + String(e && e.message || e)); }
+        if (configChanged(store, 'nextHints', out)) {
+            store.nextHints = out;
+            try { ctx.config.set(store); }
+            catch (e) { addLog('sport', 'error', 'persist next hints: ' + String(e && e.message || e)); }
+        }
     }
     function loadNextHints() {
         var saved = rawCfg().nextHints || {};
@@ -1089,7 +1214,11 @@ module.exports = function (ctx) {
         us = m.home.id === w.teamId ? m.home : m.away;
         them = us === m.home ? m.away : m.home;
         for (i = 0; i < m.events.length; i++) { keys[evKey(m.events[i])] = true; }
-        last[key] = { at: Date.now(), state: m.state, desc: m.desc, our: us.score, opp: them.score, keys: keys };
+        var baseline = { at: Date.now(), state: m.state, desc: m.desc, our: us.score, opp: them.score, keys: keys };
+        // The clock is refreshed on every poll, but an unchanged match is not new history. Keep the
+        // original timestamp so a stable baseline does not look like a change to persistHistory().
+        if (prev && sameValue(withoutAt(prev), withoutAt(baseline))) { baseline.at = prev.at; }
+        last[key] = baseline;
         if (!prev) { return; }                              // first sight: baseline only
 
         for (i = 0; i < m.events.length; i++) {
@@ -1372,9 +1501,12 @@ module.exports = function (ctx) {
             keys.sort(function (a, b) { return civSeen[b] - civSeen[a]; });   // only the oldest go
             for (i = CIV_SEEN_MAX; i < keys.length; i++) { delete civSeen[keys[i]]; }
         }
-        store.civMemory = { seen: civSeen, base: civBase };
-        try { ctx.config.set(store); }
-        catch (e) { addLog('civ', 'error', 'persist civil memory: ' + String(e && e.message || e)); }
+        var newCivMemory = { seen: civSeen, base: civBase };
+        if (configChanged(store, 'civMemory', newCivMemory)) {
+            store.civMemory = newCivMemory;
+            try { ctx.config.set(store); }
+            catch (e) { addLog('civ', 'error', 'persist civil memory: ' + String(e && e.message || e)); }
+        }
     }
     // Called before anything is shown: what was current at the last poll may have gone stale since.
     function expireLines() {
@@ -1733,10 +1865,10 @@ module.exports = function (ctx) {
         last = h.last && typeof h.last === 'object' ? h.last : {};
         seenEvent = h.seenEvent && typeof h.seenEvent === 'object' ? h.seenEvent : {};
         historyAt = h.at || 0;
+        historySnapshot = rawCfg().history ? JSON.parse(JSON.stringify(h)) : null;
     }
     function persistHistory(force) {
         if (!force && Date.now() - historyAt < 60000) { return; }
-        historyAt = Date.now();
         var store = rawCfg(), i, lk, ek;
         // Keep it small: 40 seen keys per feed (news module), 40 match baselines, 300 event keys.
         lk = Object.keys(last);
@@ -1749,9 +1881,17 @@ module.exports = function (ctx) {
             ek.sort(function (a, b) { return seenEvent[b] - seenEvent[a]; });
             for (i = 300; i < ek.length; i++) { delete seenEvent[ek[i]]; }
         }
-        store.history = { newsSeen: newsApi.trim(), last: last, seenEvent: seenEvent, at: historyAt };
-        try { ctx.config.set(store); }
-        catch (e) { addLog('sport', 'error', 'persist history: ' + String(e && e.message || e)); }
+        // `store.history` holds the live `last`/`seenEvent` objects, so comparing it with itself
+        // would always say "no change". Compare against the copy taken at the last write instead.
+        var newHistory = { newsSeen: newsApi.trim(), last: last, seenEvent: seenEvent, at: historyAt };
+        if (!sameValue(historySnapshot, newHistory)) {
+            historyAt = Date.now();
+            newHistory.at = historyAt;
+            store.history = newHistory;
+            historySnapshot = JSON.parse(JSON.stringify(newHistory));
+            try { ctx.config.set(store); }
+            catch (e) { addLog('sport', 'error', 'persist history: ' + String(e && e.message || e)); }
+        }
     }
     function resetSport() {
         last = {}; watchStatus = {}; seenEvent = {}; nextGame = {};
@@ -1761,7 +1901,7 @@ module.exports = function (ctx) {
     return {
         start: function () {
             running = true; stopped = false;
-            bannerQueue.length = 0; sendTimes.length = 0; clearRetries();
+            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays();
             busy = { sport: false, weather: false, news: false, civ: false };
             loadHistory();
             loadCivSeen();
@@ -1778,7 +1918,7 @@ module.exports = function (ctx) {
         stop: function () {
             running = false; stopped = true;
             // Nothing queued before shutdown may be delivered later.
-            bannerQueue.length = 0; sendTimes.length = 0; clearRetries();
+            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays();
             clearInterval(soundTimer); soundTimer = null;
             clearTimeout(bannerTimer); bannerTimer = null;
             Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
@@ -1966,7 +2106,7 @@ module.exports = function (ctx) {
                         ['weather', 'proactive', 'windKmh'], ['weather', 'proactive', 'heatC'], ['weather', 'proactive', 'stormCode'],
                         ['news', 'interval'], ['news', 'seconds'], ['news', 'count'], ['news', 'volume'],
                         ['civ', 'interval'], ['civ', 'seconds'], ['civ', 'volume'],
-                        ['football', 'goalSeconds'], ['football', 'otherSeconds'], ['football', 'volume'],
+                        ['football', 'goalSeconds'], ['football', 'otherSeconds'], ['football', 'alertDelay'], ['football', 'volume'],
                         ['others', 'seconds'], ['others', 'volume']
                     ];
                     for (var np = 0; np < numeric.length; np++) {
@@ -2000,6 +2140,7 @@ module.exports = function (ctx) {
                     }
                     if (f.goalSeconds !== undefined) { c.football.goalSeconds = clamp(f.goalSeconds, 0, 60, c.football.goalSeconds); }
                     if (f.otherSeconds !== undefined) { c.football.otherSeconds = clamp(f.otherSeconds, 0, 30, c.football.otherSeconds); }
+                    if (f.alertDelay !== undefined) { c.football.alertDelay = clamp(f.alertDelay, 0, 120, c.football.alertDelay); }
                     if (f.sound !== undefined) { c.football.sound = normSound(f.sound); }
                     if (f.mode !== undefined) { c.football.mode = normMode(f.mode, c.football.mode); }
                     if (f.volume !== undefined) { c.football.volume = clamp(f.volume, 0, 100, c.football.volume); }
@@ -2230,3 +2371,5 @@ module.exports = function (ctx) {
         }
     };
 };
+
+module.exports.matchView = matchView;   // pure, used by the layouts and by the tests
