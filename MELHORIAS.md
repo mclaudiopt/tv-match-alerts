@@ -103,6 +103,8 @@ Dois emblemas (casa e fora) e destaque de quem marcou, nos golos reais e nos tes
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
 
+0.5.58: civil-protection warnings no longer get a cut title (the title is only the source, the headline goes first in the message); the Test button follows the same layout (see README.md).
+
 0.5.57: cinco pedidos do revisor (PR 42), cada um com teste. Um aviso recusado com 429/erro de rede/5xx volta à fila interna (4/min, 1 s entre avisos) com `notBefore` do Retry-After, no máximo 3 tentativas, nunca depois do ttl original, cancelado no `stop()` (`tests/test_nc_retry.js`; o objeto de config do teste chama-se `configStore`, não `store`). O `ctx.config` só é escrito quando o conteúdo muda, ignorando a ordem das chaves e o `at` do baseline atualizado em cada sondagem (`tests/test_persist_changed.js`). A ESPN só consulta as competições guardadas nos clubes seguidos e nos outros desportos escolhidos; uma lista vazia não acrescenta pedidos e uma config antiga sem `comps` usa só a liga do clube (`tests/test_user_comps.js`). A Proteção Civil vem desligada nas instalações novas; blocos `civ` já guardados mantêm a definição (`tests/test_civ_default.js`). Ver README.md.
 
 0.5.56: new setting "Match alert delay (s)" (0 to 120, default 0) to hold back goals, cards, half-time and full-time; a pure `matchView` function and a hidden layout card prepare the scene layouts (see README.md).

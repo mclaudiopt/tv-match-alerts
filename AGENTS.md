@@ -101,6 +101,8 @@ Goals and test goals send both crests (image = home, image2 = away) and highligh
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
 
+0.5.58: civil-protection warnings no longer get a cut title (the title is only the source, the headline goes first in the message); the Test button follows the same layout (see README.md).
+
 0.5.57: five reviewer changes (PR 42), each with a test. Notifications refused with 429/network error/5xx go back to the internal banner queue (4/min, 1 s gap) with a `notBefore` from Retry-After, at most 3 attempts, never past the original ttl, cancelled on `stop()` (`tests/test_nc_retry.js`; the test's config object is `configStore`, not `store`). `ctx.config` is written only when content really changed, ignoring key order and the baseline `at` refreshed each poll (`tests/test_persist_changed.js`). ESPN fetches only the competitions saved for followed clubs and chosen other sports; an empty list adds no requests and an old config without `comps` uses just that club's league (`tests/test_user_comps.js`). Civil protection is off in new installs, while saved `civ` blocks keep their setting (`tests/test_civ_default.js`). See README.md.
 
 0.5.56: new setting "Match alert delay (s)" (0 to 120, default 0) to hold back goals, cards, half-time and full-time; a pure `matchView` function and a hidden layout card prepare the scene layouts (see README.md).

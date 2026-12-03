@@ -326,6 +326,10 @@ No night quiet any more: the 23h-07h switch of weather and news was removed. Qui
 
 Goals and test goals send both crests (image = home, image2 = away) and highlight the side that scored, when the Notification Center lists those features. The look is the one chosen in the Shard; the effect shows in glass and panel.
 
+## 0.5.58 (2026-12-03)
+
+0.5.58: civil-protection warnings no longer get a cut title: the title is only the source (Proteu00E7u00E3o Civil, ANEPC) and the headline goes first in the message, followed by the detail and the end time, cut at a word. The civil-protection Test button follows the same layout.
+
 ## 0.5.57 (2026-12-03)
 
 Five changes requested by the reviewer (PR 42), each covered by a test:

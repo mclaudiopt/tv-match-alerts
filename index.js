@@ -1568,8 +1568,11 @@ module.exports = function (ctx) {
             tail = a.type ? ' \u00B7 ' + a.type : '';
             msg = cutWord(a.title, 200 - tail.length) + tail;
         } else {
-            title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source) + ' \u00B7 ' + a.title;
-            msg = (a.message || a.type) + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
+            // The title is only the source (it is cut at 40 characters, so a long warning title was cut in the middle);
+            // the headline goes first in the message, followed by the detail and the end time, cut at a word.
+            title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source);
+            tail = ((a.message || a.type) ? ' \u00B7 ' + (a.message || a.type) : '') + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
+            msg = cutWord(a.title, 200 - tail.length) + tail;
         }
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,

@@ -95,7 +95,8 @@ async function poll(shard) { await call(shard, 'POST', 'poll', { module: 'civ' }
 
   sent = [];
   await call(shard, 'POST', 'test', { kind: 'civ' }); await wait(500);
-  assert(sent.length === 1 && /Teste/.test(sent[0].title), 'the test button sends only a made-up notice');
+  assert(sent.length === 1 && /Teste/.test(sent[0].message), 'the test button sends only a made-up notice');
+  assert(sent[0].title.length <= 40 && !/Teste/.test(sent[0].title), 'the title is only the source, so it is never cut');
   assert(sent[0].ttl === 3600, 'civil notices carry a ttl');
   shard.stop();
   console.log('\nALL GOOD');
