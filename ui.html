@@ -57,6 +57,7 @@ h1 { font-size:20px; margin:0; font-weight:500; line-height:1.2; }
 .card.wide { grid-column:1/-1; }
 .appcols > .card.wide { grid-column:auto; }
 .activecard { height:108px; overflow:hidden; box-sizing:border-box; }
+.card.activecard > details.sec { height:100%; margin:0; box-sizing:border-box; overflow:hidden; }
 .lastmsg { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; font-weight:700; }
 label.f { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
@@ -125,7 +126,7 @@ pre { white-space:pre-wrap; word-break:break-word; margin:0; font:11px/1.5 var(-
 .lead { color:var(--dim); font-size:13px; margin:2px 0 12px; }
 /* The "On the TV" preview spans the full width; configuration blocks follow below it. */
 .layout { display:flex; flex-direction:column; gap:12px; align-items:stretch; }
-.systemcols { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px; align-items:start; }
+.systemcols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
 .stage { display:flex; flex-direction:column; gap:12px; min-width:0; width:100%; position:static; }
 .stage .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-surface); padding:14px; min-width:0; }
 .stage .panel h2 { display:flex; align-items:center; gap:12px; font-size:18px; color:var(--text); text-transform:none; letter-spacing:0; font-weight:500; margin:0 0 10px; }
@@ -183,7 +184,6 @@ table.matrix .head-club .row { margin-top:0; }
 table.matrix .setting { margin:0; justify-content:center; }
 table.matrix .switch { min-height:36px; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-@media (max-width:1000px) { .systemcols { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:620px) { .head { flex-wrap:wrap; } .head-id { flex:1; } .head-lead { display:none; } .lang { order:2; } .chips { order:3; flex-basis:100%; justify-content:flex-start; flex-wrap:wrap; } }
 </style>
 </head>
