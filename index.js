@@ -863,8 +863,7 @@ module.exports = function (ctx) {
         return {
             id: id, name: clean(x.name || id, 30), level: level,
             msg: clean(x.msg || '', 120),
-            logo: /^https?:\/\//.test(String(x.logo || '')) ? clean(x.logo, 290) :
-                ('https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png')
+            logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png' // built from the id only, never taken from the config
         };
     }
     function cfg() {
