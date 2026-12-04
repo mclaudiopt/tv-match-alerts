@@ -31,7 +31,7 @@ foreach ($ip in $TvIp) {
 Write-Host "== Clean staging"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage "providers") | Out-Null
-foreach ($f in @("index.js", "ui.html", "manifest.json", "README.md", "LICENSE", "news.js")) {
+foreach ($f in @("index.js", "scenes.js", "ui.html", "manifest.json", "README.md", "LICENSE", "news.js")) {
     Copy-Item (Join-Path $root $f) (Join-Path $stage $f)
 }
 foreach ($f in @("espn.js", "af.js")) {

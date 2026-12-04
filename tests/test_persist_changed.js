@@ -51,8 +51,7 @@ var configStore = {
   modules: { sport: true, weather: false, news: false }, lang: 'en',
   football: { provider: 'espn', clubs: [{ id: '2250', name: 'Sporting CP', league: 'por.1', comps: ['por.1'] }],
     alerts: { goal: true, against: true, card: true, sub: true, varNo: true, start: true, half: true, end: true },
-    goalSeconds: 30, otherSeconds: 10, nextGame: { enabled: false, minutes: 30 } },
-  others: { picks: [] }
+    goalSeconds: 30, otherSeconds: 10, nextGame: { enabled: false, minutes: 30 } }
 };
 function make() {
   return factory({ config: { get: function () { return configStore; },

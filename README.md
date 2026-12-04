@@ -22,7 +22,7 @@ runtime. The Shard keeps the id `match-alerts` so an existing installation keeps
 The panel has five tabs, in the same order as the module switches: **SETUP** (formerly General), **Sport**, **Weather**, **News** and **Technical** (Técnico).
 
 - **Weather** uses two columns, like the Notification Center Shard: meteorology (places, Open-Meteo, proactive warnings) and **Proteção Civil** (IPMA/ANEPC/RSS). The `civ.enabled` switch shows or hides the civil-protection column.
-- **Sport** has two sub-tabs: **Football** (clubs, alerts, goal simulation) and **Other sports** (picks for NBA/MLB/NHL/NFL/F1). The same `modules.sport` switch shows or hides the whole Sport tab.
+- **Sport** is football only: clubs, alerts and goal simulation. The `modules.sport` switch shows or hides the Sport tab. Other sports (NBA, MLB, NHL, NFL, Formula 1) were removed.
 - The Modules switches in SETUP control tab visibility: **Sport**, **Weather** and **News**; SETUP and Technical are always visible. Previous/Next skip hidden tabs, and hiding a tab keeps all its saved parameters.
 - Each tab is split into collapsible sections. The tab bar stays at the top while scrolling, and the header has **Test all** (sport, weather, news, civil protection, 1 s apart) and **Save all**. The **Technical** tab holds the **Right now** card (status lines and Check now), Diagnostics: watched lines, log, provider health and **Clear log**, plus a `curl` example and the route list.
 
@@ -30,7 +30,7 @@ The panel has five tabs, in the same order as the module switches: **SETUP** (fo
 
 | Module | Source | What it sends |
 |---|---|---|
-| **Sport** | ESPN public scoreboard (no key) or API-Football (your key) | Goals, opponent goals, cards, substitutions, disallowed goal, kick-off, half-time, full time; for other sports also score changes. |
+| **Sport** | ESPN public scoreboard (no key) or API-Football (your key) | Goals, opponent goals, cards, substitutions, disallowed goal, kick-off, half-time, full time. |
 | **Weather** | [Open-Meteo](https://open-meteo.com) (no key) | Temperature, condition, daily min/max and rain chance for the place chosen in the panel, every 5-240 minutes (60 by default). |
 | **News** | Public RSS and Google News (no key) | New headlines from the sources you pick, every 5-240 minutes (30 by default). |
 
@@ -68,9 +68,9 @@ Removing the selected place falls back to Lisboa. No coordinates need to be type
 | **Full screen** | Full-screen card; the companion app comes to the front. |
 | **Bottom toast** (shown as "Overlay bar" in older screens) | Bar near the bottom, drawn over the running picture by Notification Center 0.8.0+. `level` colours the stripe, `sound` plays immediately, opacity is a Notification Center setting. The panel label is "Bottom toast"; the API value stays `mode: "overlay"`. |
 
-Each section has its own **Sound** switch (football and other sports on by default, weather and news off) and its own
+Each section has its own **Sound** switch (football on by default, weather and news off) and its own
 **Volume** (10-100, default 100), sent to Notification Center as `volume`.
-Sport notifications use the `reward` sound by default (all events and other sports); the module's Sound switch still
+Sport notifications use the `reward` sound by default (all football events); the module's Sound switch still
 mutes them. Goal banners always name the scorer when the source provides
 one — the name appears in both the title and the message, with the minute. ESPN scorers are read from the scoreboard
 details or the event summary (including `participants` with an explicit `scorer` role); API-Football events carry the
@@ -87,7 +87,7 @@ goals, cards, news and weather at the same time.
 Every notification is sent with `source: "tv-alerts"`; sport alerts also use `group: false`, so two similar banners in
 the same minute are both shown (they are already deduped by event key). Sport alerts also send `image` with the club's
 ESPN crest (PNG), which Notification Center uses as the icon of the bottom toast; the emoji `icon` remains the fallback
-when there is no crest (e.g. API-Football teams or F1).
+when there is no crest (e.g. API-Football teams).
 
 ## Football
 
@@ -118,7 +118,7 @@ fixture ids are saved in `ctx.config.nextNotified` (max 20), so a TV restart ins
 
 **Per-club alerts**: each club can override the global alert switches — goal for my club, opponent goal, cards,
 substitutions, disallowed goal, kick-off, half-time, full time. The club card shows `inherited (global)` until you tick
-one of them; **Use global** removes the overrides. Other sports keep their own global switches.
+one of them; **Use global** removes the overrides.
 
 **Test with a club**: the test buttons at the bottom of Football act for the club picked in **Test with**. The banner
 takes that club's name, crest and style, so a club with custom alerts or a different competition setup can be checked
@@ -156,18 +156,6 @@ switched off). Everything is sent through Notification Center — the Shard neve
 An emergency warning from ANEPC always takes precedence over a generic news story; a coastal yellow warning is shown
 as such, not as a general urban emergency. No routine police/fire news is shown without a matching keyword.
 
-## Other sports
-
-Add up to **10 picks**: NBA, MLB, NHL, NFL and Formula 1 (the whole race, with the winner at the end). Several picks of
-the same sport are allowed: team picks are identified by sport + team id, race picks by sport + ESPN event id (older
-configs fall back to the name), and each keeps its own watch and baseline. In Formula 1 the second selector lists the
-**whole season** from `/api/races` (ESPN `?dates=YYYY`, 25 races in 2026, cached 6 h and sorted by date), so two Grands
-Prix can be followed at once and each announces its own winner. If the season list cannot be loaded, **Add** is disabled
-rather than storing a pick without an event id, and an old pick whose race no longer exists is left empty instead of
-following (and announcing) the first race on the board. The sport
-list starts at **Nenhum / None** (Add stays disabled until a sport is chosen, and also when the cap is reached). Alerts:
-start, half/period, end and (optional, off by default) score changes.
-
 ## News
 
 Pick **several sources**; each keeps its own history, so a new headline in any of them is announced once:
@@ -189,12 +177,12 @@ No API-Football key is shipped in this repository. The key is stored in `ctx.con
 ## Network and permissions
 
 - Permissions: none (no `exec`).
-- Outgoing HTTPS: `site.api.espn.com` and `a.espncdn.com` (club/race crests sent as `image` to Notification Center),
+- Outgoing HTTPS: `site.api.espn.com` and `a.espncdn.com` (club crests sent as `image` to Notification Center),
   `v3.football.api-sports.io` (only with a key), `api.open-meteo.com`, `geocoding-api.open-meteo.com` (custom places),
   `news.google.com`, the selected RSS hosts (CNN is plain HTTP), and for civil protection `api.ipma.pt`, `prociv.gov.pt`
   and `www.noticiasaominuto.com`. The set is fixed by the code and the config only accepts known feed ids.
 - Local: `POST http://127.0.0.1:8099/plugins/notification-center/api/notify`.
-- Stored in `ctx.config`: modules, clubs with their competitions, other sports, news sources, options and, if set, the
+- Stored in `ctx.config`: modules, clubs with their competitions, news sources, options and, if set, the
   API-Football key. Match baselines, seen events and news baselines are persisted in `ctx.config.history` so a restart
   does not repeat alerts; the log and the live status lines are memory only.
 
@@ -238,8 +226,7 @@ if missing. Installing manually is `POST http://<TV-IP>:8099/plugins/install` (b
 
 Panel buttons show a spinner then a green/red flash. Routes: `/api/state` (full state, panel only), `/api/last`
 (read-only public view: `version`, `at`, `status`, `watches`, `next`, `civ`, `last`, `notify`, `health`, `log`; no config or keys),
-`/api/teams` (POST with `sport`/`league`), `/api/races` (whole F1 season for the picker, with a `season` flag and a
-current-scoreboard fallback),
+`/api/teams` (POST with `league`),
 `/api/geocode` (POST with `name`), `/api/config`, `/api/test`, `/api/poll`, `/api/clearlog` (POST, empties the log)
 and `/api/keycheck`. Note: Vetro's own auth gate still refuses cross-origin browser requests to plugin routes, so
 `/api/last` is readable by scripts on the TV / local LAN (no `Origin` header) but not by a browser mini-site on another
@@ -330,9 +317,23 @@ No night quiet any more: the 23h-07h switch of weather and news was removed. Qui
 
 Goals and test goals send both crests (image = home, image2 = away) and highlight the side that scored, when the Notification Center lists those features. The look is the one chosen in the Shard; the effect shows in glass and panel.
 
+## 0.6.0 (2026-12-04)
+
+Match events (goal, goal against, disallowed goal, cards, penalties, substitutions, kick-off, half-time and full time) can now be drawn by the Notification Center as a scene the Shard builds. The hub stays a generic renderer: it only checks and draws what NEWS sends; all football meaning, words, colours, the fixed event clock and the layout are decided here.
+
+- New setting **Goal layout** in Settings, with three short options: **Bar** (`bar`, the default — today's notification, unchanged), **Corner** (`corner`, scoreboard in the corner) and **Bottom bar** (`bottom`, wide bar). The existing hidden layout card was reused and reduced to this one selector. English/Portuguese labels follow the rest of the panel.
+- `scenes.js` (pure ES5, no dependencies) turns `matchView()` into a validated notify fragment: `scene` (v1, at most 4096 bytes and 40 elements), `lane` (`corner` or `bar`), `replace` (one scene per match, a new event replaces the old one), `image`/`image2` (club crests by runtime URL) and `image3` (competition emblem by URL). No logo is stored in the repository. The approved look is kept: 55% opacity in the corner, 92% in the bottom bar; the event line stays until `hold - 2` seconds and the clock is the event minute, fixed.
+- A scene is sent only when `GET api` lists the `scene` feature. The `hold` is 12 s; when the hub also lists `dismiss`, NEWS sends `POST dismiss {source:"tv-alerts", replace:...}` just after the fade, cancelling an earlier timer when a new event arrives. `stop()` cancels pending dismissals.
+- The ordinary notification is always built as well. An old hub ignores `scene`; a 400 refusal or a `failed` answer falls back to the normal banner (same message, category and crests), so an alert is never lost. Local validation refuses an oversized or invalid scene before it reaches the hub.
+- Goal effects follow the approved prototype: the scoring side's strip and crest pulse, the crest pops and the score bounces; a disallowed goal or a card is written on the scene without goal effects. Tests: `tests/test_scenes.js` (limits, home/away goal, disallowed goal, no crest, strict checker) and `tests/test_goal_scene.js` (lane, replace, crest URLs, dismiss and both fallbacks). 34/34 tests pass.
+
 ## 0.5.58 (2026-12-03)
 
 0.5.58: civil-protection warnings no longer get a cut title: the title is only the source (Proteu00E7u00E3o Civil, ANEPC) and the headline goes first in the message, followed by the detail and the end time, cut at a word. The civil-protection Test button follows the same layout.
+
+## Football only (part of 0.6.0, not packaged or installed yet)
+
+NBA, MLB, NHL, NFL and Formula 1 were removed from the code, the panel, the translations, the tests and these docs: no `others` config, no picks, no `/api/races`, no `score` alert. A saved `others` block from an older version is ignored and dropped on the next save. Weather, news and civil protection are untouched.
 
 ## 0.5.57 (2026-12-03)
 
@@ -340,7 +341,7 @@ Five changes requested by the reviewer (PR 42), each covered by a test:
 
 1. **Retries via the queue** (`tests/test_nc_retry.js`): when the hub refuses with 429 or there is a network/5xx error, the notification goes back to the internal banner queue (the same one that limits to 4 per minute and 1 s gap) with a `notBefore` from `Retry-After`, instead of a separate timer. At most 3 attempts, never after the original `ttl`, and `stop()` empties the queue and its timer. A 400/403 is final; the category is kept on every attempt.
 2. **History only when changed** (`tests/test_persist_changed.js`): baselines, seen keys, civil memory and next-fixture hints are written to `ctx.config` only when their values really differ (recursive comparison, key order ignored). The per-match `at` refreshed on every poll is reused for identical baselines, so an unchanged poll writes nothing.
-3. **Query only user competitions** (`tests/test_user_comps.js`): the ESPN scoreboard is fetched only for the competitions saved in each followed club and for the chosen other sports. An explicitly empty competition list adds no requests; an old config without `comps` falls back to that club's league alone, never to all competitions of the country or of Europe.
+3. **Query only user competitions** (`tests/test_user_comps.js`): the ESPN scoreboard is fetched only for the competitions saved in each followed club only. An explicitly empty competition list adds no requests; an old config without `comps` falls back to that club's league alone, never to all competitions of the country or of Europe.
 4. **Civil protection off by default** (`tests/test_civ_default.js`): a fresh install has `civ.enabled: false`. An installation that already saved a `civ` block keeps its own setting, including the old implicit "on" when the field was absent.
 5. **`store` constant in the tests** (`tests/test_nc_retry.js`): the test's config object is named `configStore` instead of `store`; behaviour is unchanged and a test asserts the retries never write it.
 

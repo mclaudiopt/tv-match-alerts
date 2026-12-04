@@ -1,5 +1,5 @@
 'use strict';
-// Mocked end-to-end test for 0.4.0: several clubs (each with its own competitions), other sports,
+// Mocked end-to-end test for 0.4.0: several clubs (each with its own competitions),
 // several news sources, club news and the migration from the old single-team config.
 var https = require('https'), http = require('http');
 var sent = [];
@@ -37,23 +37,16 @@ function goalRole(min, team, player) {
   return { type: { text: 'Goal' }, scoringPlay: true, clock: { displayValue: min }, team: { id: team },
     participants: [ { type: 'scorer', athlete: { displayName: player } }, { type: 'assist', athlete: { displayName: 'Assist' } } ] };
 }
-function nba(id, hs, as) {
-  return { id: id, date: new Date(Date.now()).toISOString(),
-    status: { displayClock: 'Q3', type: { state: 'in', description: '3rd Quarter' } },
-    competitions: [{ competitors: [side('13', 'Lakers', true, hs), side('2', 'Celtics', false, as)], details: [] }] };
-}
 
 function boards() {
   var sporting = [[0, 0], [1, 0], [1, 0], [1, 0], [1, 1]][Math.min(stage, 4)];
   var benfica = [[0, 0], [0, 0], [1, 0], [1, 0], [1, 0]][Math.min(stage, 4)];
-  var lakers = [[0, 0], [0, 0], [0, 0], [2, 0], [2, 0]][Math.min(stage, 4)];
   var sDetails = stage >= 1 ? [goal("10'", '2250', 'Gyokeres')] : [];
   if (stage >= 4) { sDetails = [goal("10'", '2250', 'Gyokeres'), goal("60'", '2251', 'Evanilson')]; }
   var bDetails = stage >= 2 ? [goalRole("22'", '1929', 'Di Maria')] : [];
   return {
     'soccer/por.1': [ev('e1', sporting, sporting[1], sDetails), ev2('e2', benfica, benfica[1], bDetails)],
-    'soccer/por.taca.portugal': [],
-    'basketball/nba': [nba('e3', lakers[0], lakers[1])]
+    'soccer/por.taca.portugal': []
   };
 }
 var newsStage = 0;
@@ -147,11 +140,6 @@ function titles() { return sent.map(function (x) { return x.title + ' | ' + x.me
       alerts: { goal: true, against: true, card: true, sub: true, varNo: true, start: true, half: true, end: true },
       goalSeconds: 30, otherSeconds: 10, sound: true, mode: 'overlay', volume: 40
     },
-    others: {
-      picks: [{ sport: 'basketball', league: 'basketball', teamId: '13', name: 'Lakers' }],
-      alerts: { start: true, half: true, end: true, score: true },
-      seconds: 10, sound: true, mode: 'overlay', volume: 55
-    },
     news: { feeds: ['rtp', 'cnn'], interval: 30, seconds: 12, quiet: false, count: 1, sound: false, mode: 'banner', volume: 30 }
   };
   shard.start();
@@ -183,15 +171,10 @@ function titles() { return sent.map(function (x) { return x.title + ' | ' + x.me
   assert(/Di Maria/.test(sent[0].title) && /Di Maria/.test(sent[0].message),
     'scorer is read from ESPN participants with an explicit role');
 
-  // 4) other sport: score change
+  // 4) nothing else is followed: a stage without football changes announces nothing
   sent = []; offset += 70000; stage = 3;
   await post('poll', { module: 'sport' }); await wait(200);
-  console.log(titles().join('\n'));
-  assert(sent.length === 1 && /Lakers 2-0 Celtics/.test(sent[0].message), 'other sport score change announced');
-  assert(sent[0].sound === 'soft', 'other sports legacy sound:true migrates to soft');
-  assert(sent[0].volume === 55, 'other sports use their own volume');
-  assert(sent[0].image === 'https://a.espncdn.com/i/teamlogos/nba/500/13.png',
-    'other sport carries its team crest');
+  assert(sent.length === 0, 'only football is followed');
 
   // 5) opponent goal
   sent = []; offset += 70000; stage = 4;

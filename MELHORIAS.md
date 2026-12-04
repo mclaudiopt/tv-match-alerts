@@ -1,12 +1,12 @@
 # TV alerts — bugs, correções e melhorias
 
-Estado: código em **0.5.49**; TVs .7, .3 e .23 em 0.5.48 até à próxima instalação; Notification Center .7/.3/.23 **0.26.1**. Nome oficial do Shard: **NEWS** (id `match-alerts`). Por decisão do Marcelo, **não implementar** a chave API-Football (P1-5) nem a deduplicação de notícias (B5). ESPN é o fornecedor a usar. As três melhorias pedidas na última sessão estão feitas e fechadas abaixo; não há outras ideias em aberto.
+Estado: código da cópia de trabalho em **0.6.0**; TVs .7, .3 e .23 em versões anteriores até à próxima instalação; Notification Center .7 **0.31.3** (cenas). Nome oficial do Shard: **NEWS** (id `match-alerts`). Por decisão do Marcelo, **não implementar** a chave API-Football (P1-5) nem a deduplicação de notícias (B5). ESPN é o fornecedor a usar. As três melhorias pedidas na última sessão estão feitas e fechadas abaixo; não há outras ideias em aberto.
 
 ---
 
 ## Pedido atual — feito em 0.5.30
 
-### 1. Vários picks do mesmo desporto — feito
+### 1. Vários picks do mesmo desporto — feito (REMOVIDO: os outros desportos saíram, só futebol)
 Antes, dois picks com o mesmo desporto colidiam: a rota de config dedupava por `sport|teamId`, então um segundo pick sem `teamId` (F1 / corridas) era descartado, e `buildWatches()` agrupava todos os picks sem equipa sob a mesma chave `other:<sport>:all`.
 - `pickKey(p)` usa `sport|teamId` quando há equipa e `sport|name` quando não há. Dois clubes de basquetebol com ids diferentes são dois picks distintos; duas corridas com nomes diferentes também. Pick duplicado (mesmo desporto + mesmo id/nome) continua a ser dedupado.
 - `buildWatches()` usa `other:<sport>:<teamId||name>` por pick, pelo que cada pick tem o seu `watchStatus`, o seu `last[]` e o seu baseline de eventos. O scoreboard da competição continua a ser descarregado uma vez e partilhado (`compEvents`), mas a análise é por pick.
@@ -59,6 +59,7 @@ Antes, dois picks com o mesmo desporto colidiam: a rota de config dedupava por `
 | 0.5.46 | Interface conforme `VETRO-UI-SHARDS.md`: tokens escuros do Vetro, todos os controlos em `.setting` com interruptor On/Off (Ligado/Desligado em PT), sem checkboxes; separadores com linha inferior, cartões/botões/campos com as medidas do Vetro. |
 | 0.5.41 | Nome oficial **NEWS**; PR 42 actualizado com a clarificação NC 0.3.1 vs 0.8.0+; `check-nc.ps1` com snapshot por TV; `build.ps1 -Install` multi-TV; Tempo com duas colunas (meteorologia | Proteção Civil) e Desporto com sub-tabs Futebol / Outros desportos.
 | 0.5.40 | Penalties: `Penalty - Saved` / `Penalty - Missed` da ESPN (sem golo) passam a anunciar "Penalty falhado" com o nome do marcador; `Penalty Awarded` anuncia "Penalty marcado"; penalty convertido continua a ser golo. Dois interruptores novos no separador Futebol, ligados por omissão. Teste `tests/test_penalty.js` (23 testes). NC 0.14.1 (só tema `estadio`, sem campos novos no notify). |
+| 0.6.0 | Cenas de jogo enviadas ao hub: `scenes.js`, layout de golo (barra/canto/barra inferior) no painel, `hold` + `dismiss`, fallback para banner; 34 testes. |
 | várias | Vários clubes e competições, várias fontes, vários desportos, scoreboard só do clube escolhido, overlay, migração de configs antigas. |
 
 ---
@@ -76,7 +77,7 @@ Antes, dois picks com o mesmo desporto colidiam: a rota de config dedupava por `
 ## Nota de estado
 
 TV: 3 clubes seguidos, 4 clubes de teste (Sporting/Benfica/Porto/Feyenoord), notícias **apenas Google News (PT)**, tempo em **Caldas da Rainha** (lat 39.40326, lon -9.13839), volumes todos em 100, aviso antes do jogo ligado a 30 min, teto global 4 banners/minuto.
-Separadores (5): SETUP, Tempo (duas colunas: meteorologia e Proteção Civil), Notícias, Desporto (sub-tabs Futebol com simulação de golos e Outros desportos) e Técnico. Cada cartão tem secções recolhíveis; Estilo (Modo/Som/Volume) agrupado em cada secção.
+Separadores (5): SETUP, Tempo (duas colunas: meteorologia e Proteção Civil), Notícias, Desporto (só futebol, com simulação de golos) e Técnico. Cada cartão tem secções recolhíveis; Estilo (Modo/Som/Volume) agrupado em cada secção.
 Pontos de restauro: `_backup-tv-alerts-0.4.5-*` a `_backup-tv-alerts-0.5.29-*` em `C:\Users\marce\Documents\Projeto Padrão\`.
 
 ## 0.5.47 (2026-11-26)
@@ -115,3 +116,9 @@ The look selector offers Samsung, full screen, glass bar and panel; a saved "ove
 0.5.53: alerts carry sourceTime (when the source published) if the Notification Center supports it (see README.md).
 
 0.5.52: nothing older than one hour is sent or shown (see README.md).
+
+Outros desportos (NBA, MLB, NHL, NFL e Fórmula 1) removidos do código, painel, traduções, testes e documentação; só futebol. Config antiga `others` é ignorada e apagada no próximo guardar. Sem mudança de versão nem instalação nas TVs.
+
+## 0.6.0 (2026-12-04)
+
+Cenas de golo/jogo: o NEWS é dono do assunto (texto, cores, relógio do evento, layout) e o Notification Center só valida e desenha. Novo `scenes.js` (ES5, sem dependências, sem logótipos guardados) e definição `football.goalLayout` com três opções curtas EN/PT: `bar` (omissão, igual a hoje), `corner` e `bottom`. O cartão escondido de layouts em Definições foi reaproveitado e reduzido a esse seletor. `hold` de 12 s (evento até `hold-2`), remoção com `POST dismiss` quando o hub anuncia `dismiss`, e fallback para o banner normal se o hub for antigo ou recusar a cena. Testes `test_scenes.js` e `test_goal_scene.js`; 34/34. Só na cópia; sem commit/push/PR/instalação.

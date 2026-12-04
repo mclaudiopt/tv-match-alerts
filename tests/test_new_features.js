@@ -1,6 +1,5 @@
 'use strict';
-// New features in 0.5.30: several picks of the same sport (team picks with different ids and
-// whole-race picks with different names) and the public /api/last endpoint (no config or keys).
+// Public /api/last endpoint (no config or keys) and several followed clubs, each with its own watch key.
 var https = require('https'), http = require('http');
 function emitter() {
   var h = {};
@@ -44,46 +43,19 @@ function wait(ms) { return afterReplies(ms || 80); }
   var r = await post('config', {
     modules: { sport: true, weather: false, news: false }, lang: 'en',
     keys: { apifootball: 'SECRET-KEY-MUST-NOT-LEAK' },
-    football: { provider: 'espn', clubs: [] },
-    others: {
-      picks: [
-        { sport: 'basketball', teamId: '13', name: 'Hawks' },
-        { sport: 'basketball', teamId: '14', name: 'Celtics' },
-        { sport: 'f1', teamId: '', name: 'Grand Prix A' },
-        { sport: 'f1', teamId: '', name: 'Grand Prix B' }
-      ]
-    }
-  });
-  assert(r.code === 200, 'config with repeated sports saved');
-
-  var st = await get('state');
-  var picks = st.body.config.others.picks;
-  assert(picks.length === 4, 'four picks kept (2 basketball + 2 F1)');
-  assert(picks[0].teamId === '13' && picks[1].teamId === '14' && picks[0].sport === picks[1].sport,
-    'two basketball picks of the same sport kept');
-  assert(picks[2].name === 'Grand Prix A' && picks[3].name === 'Grand Prix B',
-    'two whole-race picks of the same sport kept');
-  assert(st.body.config.maxPicks === 10, 'panel knows the pick limit');
-
-  // Duplicate picks are still deduped.
-  r = await post('config', {
-    others: { picks: [
-      { sport: 'basketball', teamId: '13', name: 'Hawks' },
-      { sport: 'basketball', teamId: '13', name: 'Hawks again' },
-      { sport: 'f1', teamId: '', name: 'Grand Prix A' },
-      { sport: 'f1', teamId: '', name: 'Grand Prix A' }
+    football: { provider: 'espn', clubs: [
+      { id: '2250', name: 'Sporting', league: 'por.1' },
+      { id: '1929', name: 'Benfica', league: 'por.1' }
     ] }
   });
-  st = await get('state');
-  assert(st.body.config.others.picks.length === 2, 'duplicate picks are deduped');
+  assert(r.code === 200, 'config with two clubs saved');
+
+  var st = await get('state');
+  assert(st.body.config.football.clubs.length === 2, 'two clubs kept');
 
   // Restore a config with a secret and call /api/last.
   await post('config', {
-    keys: { apifootball: 'SECRET-KEY-MUST-NOT-LEAK' },
-    others: { picks: [
-      { sport: 'basketball', teamId: '13', name: 'Hawks' },
-      { sport: 'basketball', teamId: '14', name: 'Celtics' }
-    ] }
+    keys: { apifootball: 'SECRET-KEY-MUST-NOT-LEAK' }
   });
   // Poll once so watch keys really exist; without this the assertion below is vacuous.
   await post('poll', { module: 'sport' }); await wait();
@@ -97,11 +69,10 @@ function wait(ms) { return afterReplies(ms || 80); }
   assert(!last.body.config && !last.body.keys && !last.body.hasKey && !last.body.providers && !last.body.feeds,
     '/api/last carries no config, key flag, providers or feed list');
 
-  // Two basketball watches must have distinct keys.
+  // Two club watches must have distinct keys.
   var keys = Object.keys(last.body.watches);
-  assert(keys.length === 2 && keys.some(function (k) { return k.indexOf('basketball:13') > -1; }) &&
-    keys.some(function (k) { return k.indexOf('basketball:14') > -1; }),
-    'watch status uses the two pick keys (' + keys.length + ')');
+  assert(keys.length === 2 && keys.indexOf('club:2250') > -1 && keys.indexOf('club:1929') > -1,
+    'watch status uses the two club keys (' + keys.length + ')');
 
   shard.stop();
   console.log('\nALL GOOD');

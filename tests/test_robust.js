@@ -76,7 +76,6 @@ var store = {
     alerts: { goal: true, against: true, card: true, sub: true, varNo: true, start: true, half: true, end: true },
     goalSeconds: 30, otherSeconds: 10, sound: true, mode: 'overlay'
   },
-  others: { picks: [], alerts: { start: true, half: true, end: true, score: false }, seconds: 10, sound: true, mode: 'overlay' },
   news: { feeds: ['rtp', 'cnn'], interval: 30, seconds: 12, quiet: false, count: 3, sound: false, mode: 'banner' }
 };
 var shard = factory({ config: { get: function () { return store; }, set: function (s) { store = s; } } });

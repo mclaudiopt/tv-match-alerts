@@ -61,7 +61,6 @@ var store = {
     goalSeconds: 30, otherSeconds: 10, sound: true, mode: 'overlay',
     nextGame: { enabled: true, minutes: 30 }
   },
-  others: { picks: [], alerts: { start: true, half: true, end: true, score: false }, seconds: 10, sound: true, mode: 'overlay' },
   news: { feeds: ['rtp'], interval: 30, seconds: 12, quiet: true, count: 1, sound: false, mode: 'banner' }
 };
 var shard = factory({ config: { get: function () { return store; }, set: function (s) { store = s; } } });

@@ -48,11 +48,6 @@ h1 { font-size:20px; margin:0; font-weight:500; line-height:1.2; }
 .subtabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
 .subtabs button { background:var(--raised); color:var(--muted); border:1px solid var(--border); border-radius:var(--radius-control); padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
 .subtabs button.on { color:var(--text); border-color:var(--action); background:var(--surface); }
-.subsubtabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-.subsubtabs button { background:var(--raised); color:var(--muted); border:1px solid var(--border); border-radius:var(--r); padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
-.subsubtabs button.on { color:var(--text); border-color:var(--action); background:var(--surface); }
-.subsubtab { display:none; }
-.subsubtab.on { display:block; }
 .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-surface); padding:12px 14px; }
 .card.wide { grid-column:1/-1; }
 h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; font-weight:700; }
@@ -358,10 +353,6 @@ table.matrix .switch { min-height:36px; }
 
 <!-- ============ FOOTBALL ============ -->
 <div class="tab on" id="tab-sport" role="tabpanel" aria-labelledby="tabbtn-sport">
-  <div class="subsubtabs" role="tablist" aria-label="Sport sections">
-    <button type="button" id="subbtn-football" role="tab" aria-selected="true" aria-controls="subtab-football" data-subtab="football" data-t="tabFootball">Football</button>
-    <button type="button" id="subbtn-others" role="tab" aria-selected="false" aria-controls="subtab-others" data-subtab="others" data-t="tabOthers">Other sports</button>
-  </div>
   <div class="subsubtab on" id="subtab-football">
   <div class="layout">
   <div class="stage">
@@ -444,57 +435,6 @@ table.matrix .switch { min-height:36px; }
   </div>
 </div>
 
-<!-- ============ OTHER SPORTS ============ -->
-<div class="subsubtab" id="subtab-others" hidden>
-  <div class="layout">
-  <div class="stage">
-    <section class="panel">
-      <h2><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 16l4-5 3 2 4-6"/></svg><span data-t="tabOthers">Other sports</span></h2>
-      <div class="preview-card"><span class="preview-kicker" data-t="onTv">On the TV</span><b data-t="tabOthers">Other sports</b>
-        <div class="live" id="pv-o-line"></div>
-        <p data-t="previewOthers">Scores from NBA, MLB, NHL, NFL and F1 picks.</p>
-        <div><span class="chip" id="pv-o-mode">banner</span></div>
-      </div>
-      <details class="help"><summary data-t="previewHelp">What changes on the TV</summary><p data-t="previewHelpOthers">Each pick has its own watch and alerts; removing one does not change the others.</p></details>
-    </section>
-  </div>
-  <div class="stack">
-    <div class="card wide">
-      <details class="sec" open>
-        <summary data-t="picks">Other sports</summary>
-        <div id="picks"></div>
-        <div class="grid">
-          <div>
-            <label class="f" for="add-sport" data-t="sport">Sport</label>
-            <select id="add-sport"></select>
-          </div>
-          <div>
-            <label class="f" for="add-team2" data-t="pickTarget">Team / race</label>
-            <select id="add-team2"></select>
-          </div>
-        </div>
-        <div class="row"><button type="button" class="g" id="add-pick" data-t="addPick">Add</button></div>
-        <div class="msg" id="pick-msg" aria-live="polite"></div>
-      </details>
-    </div>
-    <div class="card wide">
-      <details class="sec" open>
-        <summary data-t="alerts">Alerts</summary>
-        <div class="setting"><label for="sw-33" id="sw-33-name" data-t="a_start2">Start</label><label class="switch"><input type="checkbox" role="switch" id="sw-33" data-ob="start" aria-labelledby="sw-33-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-34" id="sw-34-name" data-t="a_half2">Half / period</label><label class="switch"><input type="checkbox" role="switch" id="sw-34" data-ob="half" aria-labelledby="sw-34-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-35" id="sw-35-name" data-t="a_end2">End</label><label class="switch"><input type="checkbox" role="switch" id="sw-35" data-ob="end" aria-labelledby="sw-35-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-36" id="sw-36-name" data-t="a_score">Score changes</label><label class="switch"><input type="checkbox" role="switch" id="sw-36" data-ob="score" aria-labelledby="sw-36-name"><span aria-hidden="true"></span></label></div>
-      </details>
-    </div>
-    <div class="card wide">
-      <div class="small" data-t="styleInSettings">Banner style, sound and volume are in Settings.</div>
-      <div class="row"><button type="button" class="p" id="save-others" data-t="save">Save</button><button type="button" class="g" id="t-score" data-t="testscore">Test: score</button></div>
-    </div>
-  </div>
-  </div>
-</div>
-</div>
-
 <!-- ============ SETTINGS ============ -->
 <div class="tab" id="tab-setup" role="tabpanel" aria-labelledby="tabbtn-setup" hidden>
   <div class="stack">
@@ -526,9 +466,6 @@ table.matrix .switch { min-height:36px; }
             <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
             <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
             <div class="dur"><label for="f-alertdelay" data-t="alertdelay">Match alert delay (s)</label><input type="range" id="f-alertdelay" min="0" max="120"><b id="f-alertdelayv"></b></div>
-            <div class="fieldgroup" data-t="tabOthers">Other sports</div>
-            <div class="field"><label for="o-mode" data-t="mode">Mode</label><select id="o-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="o-seconds" data-t="seconds">Banner (s)</label><input type="range" id="o-seconds" min="0" max="30"><b id="o-secondsv"></b></div>
           </div>
           <div>
             <div class="fieldgroup" data-t="weatherCard">Weather</div>
@@ -546,27 +483,20 @@ table.matrix .switch { min-height:36px; }
       </details>
     </div>
 
-    <!-- Scene layout settings (hidden until the hub announces the 'scene' feature) -->
-    <div class="card wide" id="scene-layout-card" style="display:none">
+    <!-- Goal layout: the Shard draws the scene, the hub only checks and shows it. -->
+    <div class="card wide" id="scene-layout-card">
       <details class="sec" open>
-        <summary data-t="sceneLayout">Scene layout</summary>
+        <summary data-t="sceneLayout">Goal layout</summary>
         <div class="grid">
           <div>
-            <div class="fieldgroup">Football goal layout</div>
-            <div class="field"><label>Goal layout</label><select id="f-goal-layout"><option value="bar">Bar</option><option value="corner">Corner only</option><option value="bottom">Bottom bar</option><option value="panel">Panel</option></select></div>
-            <div class="dur"><label>Goal duration (s)</label><input type="range" id="f-goal-duration" min="0" max="60" value="12"><b id="f-goal-durationv"></b></div>
-            <div class="field"><label>Goal position</label><select id="f-goal-pos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
-            <div class="dur"><label>Goal size (%)</label><input type="range" id="f-goal-size" min="20" max="100" value="55"><b id="f-goal-sizev"></b></div>
-            <div class="dur"><label>Goal opacity (%)</label><input type="range" id="f-goal-opacity" min="20" max="100" value="55"><b id="f-goal-opacityv"></b></div>
-            <div class="setting"><label>Goal scoreboard</label><label class="switch"><input type="checkbox" id="f-goal-scoreboard" role="switch"><span aria-hidden="true"></span></label></div>
-          </div>
-          <div>
-            <div class="fieldgroup">News layout</div>
-            <div class="field"><label>News layout</label><select id="f-news-layout"><option value="bar">Bar</option><option value="panel">Panel with image</option><option value="latest">Latest</option><option value="full">Full screen</option></select></div>
-            <div class="dur"><label>News duration (s)</label><input type="range" id="f-news-duration" min="0" max="60" value="12"><b id="f-news-durationv"></b></div>
-            <div class="field"><label>News position</label><select id="f-news-pos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
-            <div class="dur"><label>News size (%)</label><input type="range" id="f-news-size" min="20" max="100" value="55"><b id="f-news-sizev"></b></div>
-            <div class="dur"><label>News opacity (%)</label><input type="range" id="f-news-opacity" min="20" max="100" value="55"><b id="f-news-opacityv"></b></div>
+            <div class="field"><label for="f-goal-layout" data-t="goalLayout">Goal layout</label>
+              <select id="f-goal-layout">
+                <option value="bar" data-t="goalBar">Bar</option>
+                <option value="corner" data-t="goalCorner">Corner</option>
+                <option value="bottom" data-t="goalBottom">Bottom bar</option>
+              </select>
+            </div>
+            <div class="small" data-t="goalLayoutNote">Without scene support the normal banner is used.</div>
           </div>
         </div>
       </details>
@@ -580,9 +510,6 @@ table.matrix .switch { min-height:36px; }
             <div class="fieldgroup" data-t="tabFootball">Football</div>
             <div class="field"><label for="f-sound" data-t="sound">Sound</label><select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
             <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
-            <div class="fieldgroup" data-t="tabOthers">Other sports</div>
-            <div class="field"><label for="o-sound" data-t="sound">Sound</label><select id="o-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="o-volume" data-t="volume">Volume</label><input type="range" id="o-volume" min="0" max="100" step="5"><b id="o-volumev"></b></div>
           </div>
           <div>
             <div class="fieldgroup" data-t="weatherCard">Weather</div>
@@ -709,7 +636,7 @@ table.matrix .switch { min-height:36px; }
   var T = {
     en: {
       title:"NEWS", saveAll:"Save all", testAll:"Test", tabPrev:"Previous", tabNext:"Next", unsaved:"Unsaved changes", savedAt:"Saved at ",
-      tabWork:"Work", tabSettings:"Settings", tabSystem:"System", tabSport:"Sport", tabWeather:"Weather", tabNews:"News", tabFootball:"Football", tabOthers:"Other sports",
+      tabWork:"Work", tabSettings:"Settings", tabSystem:"System", tabSport:"Sport", tabWeather:"Weather", tabNews:"News", tabFootball:"Football", 
       techApi:"API and examples", diagTitle:"Diagnostics", diagWatches:"Watched", diagLog:"Log", diagHealth:"Providers", clearLog:"Clear log", confirmClear:"Click again: clear log", noAnswer:"No answer from the Shard: open the panel again",
       modules:"Modules", sport:"Sport", weather:"Weather", news:"News", now:"Right now",
       weatherCard:"Weather", place:"Place", interval:"Interval (min)", seconds:"Banner (s)", mode:"Mode",
@@ -723,21 +650,23 @@ table.matrix .switch { min-height:36px; }
       a_card:"Cards (both teams)", a_sub:"Substitutions (my club)", a_var:"Goal disallowed",
       a_pen:"Penalty awarded", a_penMiss:"Penalty missed or saved",
       a_start:"Kick-off", a_half:"Half-time", a_end:"Full time",
-      a_start2:"Start", a_half2:"Half / period", a_end2:"End", a_score:"Score changes",
+      
       goalsec:"Goal banner (s)", othersec:"Other banners (s)", alertdelay:"Match alert delay (s)", noDelay:"Now", provider:"Provider",
+      sceneLayout:"Goal layout", goalLayout:"Goal layout", goalBar:"Bar", goalCorner:"Corner", goalBottom:"Bottom bar",
+      goalLayoutNote:"Without scene support the normal banner is used.",
       apikey:"API-Football key (TV only)", testWith:"Test with", testgoal:"Test: goal", testag:"Test: goal against",
-      testcard:"Test: card", teststart:"Test: kick-off", testend:"Test: full time", testscore:"Test: score",
+      testcard:"Test: card", teststart:"Test: kick-off", testend:"Test: full time", 
       testNext:"Test: kick-off warning",
-      picks:"Other sports", addPick:"Add", remove:"Remove", noClubs:"No clubs yet: add one below.",
-      pickTarget:"Team / race", noRaces:"No races available.",
-      noPicks:"Nothing selected yet.", pickLimit:"Maximum picks: ", saved:"Saved.", noneyet:"Nothing yet.", checked:"Last check: ",
+      remove:"Remove", noClubs:"No clubs yet: add one below.",
+      
+      saved:"Saved.", noneyet:"Nothing yet.", checked:"Last check: ",
       err:"Error: ", sent:"Test sent.", loading:"Loading...", noTeams:"No team list for this league.",
       keyok:"Key OK - remaining today: ", keynone:"No key saved yet.", keyset:"A key is saved.",
       onlysoccer:"API-Football works for football only.", chooseOne:"Pick at least one source.",
       clubNewsShort:"Club news", add:"Add", mode_banner:"Samsung", mode_full:"Full screen", mode_overlay:"Bar", mode_both:"Both", mode_glass:"Glass bar", mode_panel:"Panel",
       addPlaceTitle:"Add a place", addPlaceNote:"search by name", find:"Find", addPlace:"Add selected", findFirst:"Search for a place first.",
       noPlaces:"No place found.", found:"Found: ", placeAdded:"Added", placeRemoved:"Removed",
-      none:"None", noSport:"Choose a sport first.",
+      none:"None", 
       savedPlaces:"Custom places", typePlace:"Type at least 2 letters.", tooManyPlaces:"Maximum 10 places.",
       nextWarn:"Warn before kick-off", minutesBefore:"Minutes before", nextMatch:"Next match", noNext:"No upcoming match found.",
       maxClubs:"Maximum ", tabCiv:"Civil protection", civNow:"Active warnings", civSources:"Sources and filters",
@@ -755,7 +684,7 @@ table.matrix .switch { min-height:36px; }
       previewWeather:"The next weather alert will look like this.", previewHelpWeather:"The place and interval chosen here are used by every weather banner; style is in Settings.",
       previewNews:"New headlines appear as they arrive.", previewHelpNews:"Only headlines newer than the last check are announced, one source at a time.",
       previewSport:"Goals and match events use the style chosen in Settings.", previewHelpSport:"The selected club decides the crest, the name and which alerts are shown; style is in Settings.",
-      previewOthers:"Scores from NBA, MLB, NHL, NFL and F1 picks.", previewHelpOthers:"Each pick has its own watch and alerts; removing one does not change the others.",
+      
       previewHelpTech:"Status comes from the Shard; the banners themselves are decided by the Notification Center.",
       stateTitle:"State", shard:"Shard", stateShardNote:"This panel", stateNcNote:"Banners on the TV", stateLogNote:"Recent events",
       findPlace:"Search by name", foundPlaces:"Results", thRoute:"Route", thUse:"Use", routeLast:"Public state, no key",
@@ -769,7 +698,7 @@ table.matrix .switch { min-height:36px; }
     },
     pt: {
       title:"NEWS", saveAll:"Guardar tudo", testAll:"Testar", tabPrev:"Anterior", tabNext:"Seguinte", unsaved:"Altera\u00E7\u00F5es por guardar", savedAt:"Guardado \u00E0s ",
-      tabWork:"Trabalho", tabSettings:"Defini\u00E7\u00F5es", tabSystem:"Sistema", tabSport:"Desporto", tabWeather:"Tempo", tabNews:"Not\u00EDcias", tabFootball:"Futebol", tabOthers:"Outros desportos",
+      tabWork:"Trabalho", tabSettings:"Defini\u00E7\u00F5es", tabSystem:"Sistema", tabSport:"Desporto", tabWeather:"Tempo", tabNews:"Not\u00EDcias", tabFootball:"Futebol", 
       techApi:"API e exemplos", diagTitle:"Diagn\u00F3stico", diagWatches:"Acompanhados", diagLog:"Registo", diagHealth:"Fornecedores", clearLog:"Limpar registo", confirmClear:"Clique outra vez: limpar registo", noAnswer:"Sem resposta do Shard: abra o painel novamente",
       modules:"M\u00F3dulos", sport:"Desporto", weather:"Tempo", news:"Not\u00EDcias", now:"Agora",
       weatherCard:"Tempo", place:"Local", interval:"Intervalo (min)", seconds:"Banner (s)", mode:"Modo",
@@ -783,21 +712,23 @@ table.matrix .switch { min-height:36px; }
       a_card:"Cart\u00F5es (ambas as equipas)", a_sub:"Substitui\u00E7\u00F5es (meu clube)", a_var:"Golo anulado",
       a_pen:"Penalty marcado", a_penMiss:"Penalty falhado ou defendido",
       a_start:"In\u00EDcio do jogo", a_half:"Intervalo", a_end:"Fim do jogo",
-      a_start2:"In\u00EDcio", a_half2:"Intervalo / per\u00EDodo", a_end2:"Fim", a_score:"Altera\u00E7\u00F5es do resultado",
+      
       goalsec:"Banner de golo (s)", othersec:"Outros banners (s)", alertdelay:"Atraso dos alertas de jogo (s)", noDelay:"Imediato", provider:"Fornecedor",
+      sceneLayout:"Layout de golo", goalLayout:"Layout de golo", goalBar:"Barra", goalCorner:"Canto", goalBottom:"Barra em baixo",
+      goalLayoutNote:"Sem suporte a cenas, \u00E9 usado o banner normal.",
       apikey:"Chave API-Football (s\u00F3 na TV)", testWith:"Testar com", testgoal:"Teste: golo", testag:"Teste: golo sofrido",
-      testcard:"Teste: cart\u00E3o", teststart:"Teste: in\u00EDcio", testend:"Teste: fim", testscore:"Teste: resultado",
+      testcard:"Teste: cart\u00E3o", teststart:"Teste: in\u00EDcio", testend:"Teste: fim", 
       testNext:"Teste: aviso de jogo",
-      picks:"Outros desportos", addPick:"Adicionar", remove:"Remover", noClubs:"Ainda sem clubes: adicione abaixo.",
-      pickTarget:"Equipa / corrida", noRaces:"Sem corridas dispon\u00EDveis.",
-      noPicks:"Ainda nada escolhido.", pickLimit:"M\u00E1ximo de picks: ", saved:"Guardado.", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
+      remove:"Remover", noClubs:"Ainda sem clubes: adicione abaixo.",
+      
+      saved:"Guardado.", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
       err:"Erro: ", sent:"Teste enviado.", loading:"A carregar...", noTeams:"Sem lista de equipas para esta liga.",
       keyok:"Chave v\u00E1lida - restantes hoje: ", keynone:"Ainda sem chave.", keyset:"H\u00E1 uma chave guardada.",
       onlysoccer:"A API-Football s\u00F3 funciona para futebol.", chooseOne:"Escolha pelo menos uma fonte.",
       clubNewsShort:"Not\u00EDcias do clube", add:"Adicionar", mode_banner:"Samsung", mode_full:"Ecr\u00E3 inteiro", mode_overlay:"Barra", mode_both:"Ambos", mode_glass:"Barra de vidro", mode_panel:"Painel",
       addPlaceTitle:"Adicionar local", addPlaceNote:"procurar por nome", find:"Procurar", addPlace:"Adicionar selecionado", findFirst:"Primeiro procura um local.",
       noPlaces:"Nenhum local encontrado.", found:"Encontrados: ", placeAdded:"Adicionado", placeRemoved:"Removido",
-      none:"Nenhum", noSport:"Escolhe primeiro um desporto.",
+      none:"Nenhum", 
       savedPlaces:"Locais personalizados", typePlace:"Escreve pelo menos 2 letras.", tooManyPlaces:"M\u00E1ximo 10 locais.",
       nextWarn:"Avisar antes do jogo", minutesBefore:"Minutos antes", nextMatch:"Pr\u00F3ximo jogo", noNext:"Sem jogo marcado.",
       maxClubs:"M\u00E1ximo ", tabCiv:"Prote\u00E7\u00E3o Civil", civNow:"Avisos ativos", civSources:"Fontes e filtros",
@@ -815,7 +746,7 @@ table.matrix .switch { min-height:36px; }
       previewWeather:"O pr\u00F3ximo aviso de tempo ter\u00E1 este aspeto.", previewHelpWeather:"O local e o intervalo escolhidos aqui s\u00E3o usados em todos os avisos de tempo; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
       previewNews:"As manchetes novas aparecem \u00E0 medida que chegam.", previewHelpNews:"S\u00F3 s\u00E3o anunciadas manchetes mais recentes do que a \u00FAltima verifica\u00E7\u00E3o, uma fonte de cada vez.",
       previewSport:"Os golos e os eventos do jogo usam o estilo escolhido em Defini\u00E7\u00F5es.", previewHelpSport:"O clube escolhido decide o emblema, o nome e os alertas mostrados; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
-      previewOthers:"Resultados de NBA, MLB, NHL, NFL e F1.", previewHelpOthers:"Cada escolha tem o seu acompanhamento e alertas; remover uma n\u00E3o altera as outras.",
+      
       previewHelpTech:"O estado vem do Shard; os avisos na TV s\u00E3o decididos pelo Notification Center.",
       stateTitle:"Estado", shard:"Shard", stateShardNote:"Este painel", stateNcNote:"Avisos na TV", stateLogNote:"Eventos recentes",
       findPlace:"Procurar por nome", foundPlaces:"Resultados", thRoute:"Rota", thUse:"Uso", routeLast:"Estado p\u00FAblico, sem chave",
@@ -839,7 +770,7 @@ table.matrix .switch { min-height:36px; }
       e.className = "msg ok";
     }
   }
-  var clubs = [], picks = [], feeds = [], geoResults = [], pickListError = false;
+  var clubs = [], feeds = [], geoResults = [];
   var CLUB_ALERTS = [
     ["goal","a_goal"], ["against","a_against"], ["card","a_card"], ["sub","a_sub"],
     ["varNo","a_var"], ["penalty","a_pen"], ["penMiss","a_penMiss"], ["start","a_start"], ["half","a_half"], ["end","a_end"]
@@ -884,7 +815,7 @@ table.matrix .switch { min-height:36px; }
     else { e.textContent = msg || ""; e.className = "msg " + (cls || ""); }
   }
   function say(msg, cls) { note("add-msg", msg, cls); }
-  function sayPick(msg, cls) { note("pick-msg", msg, cls); }
+
   // Inline amber confirmation: Cancel has focus and Escape cancels (no centered dialog in the sandbox).
   function confirmHere(btn, name, run) {
     var old = document.querySelector(".inline-confirm"), box = document.createElement("div"),
@@ -920,7 +851,6 @@ table.matrix .switch { min-height:36px; }
     alerts:"<path d=\"M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z\"/><path d=\"M10 21h4\"/>",
     style:"<path d=\"M4 7h16M4 17h16\"/><circle cx=\"9\" cy=\"7\" r=\"2\"/><circle cx=\"15\" cy=\"17\" r=\"2\"/>",
     provider:"<path d=\"M9 3v6M15 3v6M6 9h12v4a6 6 0 0 1-12 0V9z\"/><path d=\"M12 19v3\"/>",
-    picks:"<path d=\"M4 20V4M4 20h16\"/><path d=\"M8 16l4-5 3 2 4-6\"/>",
     now:"<path d=\"M3 12h4l3-7 4 14 3-7h4\"/>",
     diagTitle:"<path d=\"M4 5h16v14H4z\"/><path d=\"M8 10h8M8 14h5\"/>",
     techApi:"<path d=\"M9 7l-5 5 5 5M15 7l5 5-5 5\"/>",
@@ -1009,14 +939,13 @@ table.matrix .switch { min-height:36px; }
     chip("pv-n-count", String(cfg.news.count), "ok");
     chip("pv-f-mode", modeLabel(cfg.football.mode), "");
     chip("pv-f-next", (cfg.football.nextGame && cfg.football.nextGame.enabled) ? tr("nextWarn") : tr("none"), (cfg.football.nextGame && cfg.football.nextGame.enabled) ? "ok" : "");
-    chip("pv-o-mode", modeLabel(cfg.others.mode), "");
     chip("pv-shard", cfg.version ? "v" + cfg.version : tr("loading"), "ok");
     chip("pv-nc", tr("queued") + ": " + ((lastState && lastState.notify) ? lastState.notify.queued : 0), "");
     chip("pv-log", ((lastState && lastState.log) ? lastState.log.length : 0) + " " + tr("diagLog"), "");
     // "On the TV" = the last notification the hub accepted, not a stale match/weather line.
     var sent = (lastState && lastState.lastSent) || null;
     var line = sent ? (sent.title + (sent.message ? ' - ' + sent.message : '')) : tr("noneyet");
-    var pvIds = ["pv-sport-line", "pv-news-line", "pv-w-line", "pv-o-line"];
+    var pvIds = ["pv-sport-line", "pv-news-line", "pv-w-line"];
     for (var pi = 0; pi < pvIds.length; pi++) {
       if ($(pvIds[pi])) { $(pvIds[pi]).textContent = line; }
     }
@@ -1141,28 +1070,6 @@ table.matrix .switch { min-height:36px; }
     if (keep) { sel.value = keep; }
     if (!sel.value) { sel.value = clubs[0].id; }
   }
-  function updatePickButton() {
-    var sp = $("add-sport").value, i, meta = null;
-    for (i = 0; i < (cfg ? cfg.otherSports.length : 0); i++) { if (cfg.otherSports[i].id === sp) { meta = cfg.otherSports[i]; } }
-    // A race pick needs an ESPN event id: never fall back to the bare sport label, because every
-    // such pick would then follow the same race.
-    $("add-pick").disabled = !sp || !meta || !!(cfg.maxPicks && picks.length >= cfg.maxPicks) ||
-      pickListError;
-  }
-  function renderPicks() {
-    var box = $("picks"), i, k, html = "", label;
-    if (!picks.length) { box.innerHTML = '<div class="msg">' + esc(tr("noPicks")) + "</div>"; updatePickButton(); return; }
-    for (i = 0; i < picks.length; i++) {
-      label = picks[i].sport;
-      for (k = 0; k < cfg.otherSports.length; k++) {
-        if (cfg.otherSports[k].id === picks[i].sport) { label = cfg.otherSports[k].label; }
-      }
-      html += '<div class="pick" data-i="' + i + '"><span>' + esc(picks[i].name) + " <span class=\"small\">" +
-        esc(label) + "</span></span><button type=\"button\" class=\"x\" data-act=\"rm\">" + esc(tr("remove")) + "</button></div>";
-    }
-    box.innerHTML = html;
-    updatePickButton();
-  }
   function renderFeeds() {
     $("feeds").innerHTML = cfg.feeds.map(function (f) {
       return '<div class="setting"><label for="feed-' + esc(f.id) + '" id="feed-' + esc(f.id) + '-name">' + esc(f.name) + '</label>' +
@@ -1215,6 +1122,9 @@ table.matrix .switch { min-height:36px; }
     range("f-goalsec", c.football.goalSeconds); range("f-othersec", c.football.otherSeconds); range("f-volume", c.football.volume);
     range("f-alertdelay", c.football.alertDelay);
     if (!c.football.alertDelay) { $("f-alertdelayv").textContent = tr("noDelay"); }
+    $("f-goal-layout").value = c.football.goalLayout || "bar";
+    var slcard = $("scene-layout-card");
+    if (slcard) { slcard.hidden = c.scene === false; }
     $("f-next-enabled").checked = !!(c.football.nextGame && c.football.nextGame.enabled);
     $("f-next-minutes").value = String((c.football.nextGame && c.football.nextGame.minutes) || 0);
     var fb = document.querySelectorAll("[data-fb]"), i, k;
@@ -1223,16 +1133,9 @@ table.matrix .switch { min-height:36px; }
       fb[i].checked = !!c.football.alerts[k === "card" ? "card" : k];
     }
 
-    fillMode($("o-mode"), c.others.mode);
-    fillSound($("o-sound"), c.others.sound);
-    range("o-seconds", c.others.seconds); range("o-volume", c.others.volume);
-    var ob = document.querySelectorAll("[data-ob]");
-    for (i = 0; i < ob.length; i++) { ob[i].checked = !!c.others.alerts[ob[i].getAttribute("data-ob")]; }
-
     clubs = JSON.parse(JSON.stringify(c.football.clubs || []));
-    picks = JSON.parse(JSON.stringify(c.others.picks || []));
     feeds = (c.news.feeds || []).slice(0);
-    renderClubs(); renderTestClubs(); renderPicks(); renderFeeds();
+    renderClubs(); renderTestClubs(); renderFeeds();
 
     var cv = c.civ || {}, clv = cv.levels || {};
     var wp = (c.weather && c.weather.proactive) || {};
@@ -1254,9 +1157,7 @@ table.matrix .switch { min-height:36px; }
     range("civ-interval", cv.interval); range("civ-seconds", cv.seconds); range("civ-volume", cv.volume);
 
     fillSel($("add-league"), c.clubLeagues, c.clubLeagues[0] && c.clubLeagues[0].id);
-    fillSel($("add-sport"), [{ id: "", name: tr("none") }].concat(c.otherSports), "");
     loadTeams($("add-league").value, $("add-team"));
-    loadTeams2();
     applyTabVisibility();
     dirty = false;
   }
@@ -1266,42 +1167,15 @@ table.matrix .switch { min-height:36px; }
       .then(function (d) { fillSel(el, d.teams); })
       .catch(function (e) { el.innerHTML = "<option>" + esc(tr("err") + e.message) + "</option>"; });
   }
-  function loadTeams2() {
-    var sp = $("add-sport").value, el = $("add-team2"), meta = null, i;
-    updatePickButton();
-    pickListError = false;
-    if (!sp) { el.innerHTML = '<option value="">' + esc(tr("none")) + "</option>"; return; }
-    for (i = 0; i < cfg.otherSports.length; i++) { if (cfg.otherSports[i].id === sp) { meta = cfg.otherSports[i]; } }
-    if (!meta) { el.innerHTML = '<option value="">' + esc(tr("none")) + "</option>"; return; }
-    el.innerHTML = "<option>" + esc(tr("loading")) + "</option>";
-    // Races have an ESPN event id, so two F1 picks can follow two different races.
-    var route = meta.teams ? "teams" : "races";
-    var args = meta.teams ? { sport: sp, league: sp, provider: "espn" } : {};
-    api(route, args)
-      .then(function (d) {
-        var list = d.teams || d.races || [];
-        // A past Grand Prix can never alert again: keep the picker useful.
-        if (!meta.teams) { list = list.filter(function (x) { return !x.past; }); }
-        pickListError = !list.length;
-        fillSel(el, list);
-      })
-      .catch(function () {
-        pickListError = true;
-        el.innerHTML = '<option value="">' + esc(tr(meta.teams ? "noTeams" : "noRaces")) + "</option>";
-      });
-  }
-
   // ---- save -----------------------------------------------------------------------------------------------------------------
   function body() {
-    var fb = {}, ob = {}, i, k;
+    var fb = {}, i, k;
     var fbEls = document.querySelectorAll("[data-fb]");
     for (i = 0; i < fbEls.length; i++) {
       k = fbEls[i].getAttribute("data-fb");
       if (k !== "card") { fb[k] = fbEls[i].checked; }
     }
     fb.card = document.querySelector('[data-fb="card"]').checked;
-    var obEls = document.querySelectorAll("[data-ob]");
-    for (i = 0; i < obEls.length; i++) { ob[obEls[i].getAttribute("data-ob")] = obEls[i].checked; }
     return {
       modules: { sport: $("m-sport").checked, weather: $("m-weather").checked, news: $("m-news").checked },
       civ: {
@@ -1334,14 +1208,9 @@ table.matrix .switch { min-height:36px; }
         provider: $("f-provider").value, clubs: clubs,
         alerts: { goal: fb.goal, against: fb.against, card: fb.card, sub: fb.sub, varNo: fb.varNo, penalty: fb.penalty, penMiss: fb.penMiss, start: fb.start, half: fb.half, end: fb.end },
         goalSeconds: parseInt($("f-goalsec").value, 10), otherSeconds: parseInt($("f-othersec").value, 10),
-      alertDelay: parseInt($("f-alertdelay").value, 10),
+      alertDelay: parseInt($("f-alertdelay").value, 10), goalLayout: $("f-goal-layout").value,
         sound: $("f-sound").value, mode: $("f-mode").value, volume: parseInt($("f-volume").value, 10),
         nextGame: { enabled: $("f-next-enabled").checked, minutes: parseInt($("f-next-minutes").value, 10) }
-      },
-      others: {
-        picks: picks, alerts: { start: ob.start, half: ob.half, end: ob.end, score: ob.score },
-        seconds: parseInt($("o-seconds").value, 10), sound: $("o-sound").value, mode: $("o-mode").value,
-        volume: parseInt($("o-volume").value, 10)
       }
     };
   }
@@ -1366,7 +1235,7 @@ table.matrix .switch { min-height:36px; }
   function test(kind) {
     return save(true).then(function () {
       var b = { kind: kind }, tc = $("test-club");
-      if (tc && tc.value && kind !== "weather" && kind !== "news" && kind !== "civ" && kind !== "score") {
+      if (tc && tc.value && kind !== "weather" && kind !== "news" && kind !== "civ") {
         b.club = tc.value;
       }
       return api("test", b);
@@ -1487,7 +1356,6 @@ table.matrix .switch { min-height:36px; }
 
   // ---- wiring ---------------------------------------------------------------------------------------------------------------
   var tabs = document.querySelectorAll(".tabs button");
-  var subtabs = document.querySelectorAll(".subsubtabs button");
   function currentTab() {
     for (var i = 0; i < tabs.length; i++) { if (tabs[i].className.indexOf("on") >= 0) { return i; } }
     return 0;
@@ -1532,15 +1400,6 @@ table.matrix .switch { min-height:36px; }
     $("tab-prev").disabled = false; $("tab-next").disabled = false;
     window.scrollTo(0, 0);
   }
-  function switchSubtab(idx) {
-    var i, name = subtabs[idx].getAttribute("data-subtab"), panes = document.querySelectorAll(".subsubtab");
-    for (i = 0; i < subtabs.length; i++) {
-      subtabs[i].className = i === idx ? "on" : "";
-      subtabs[i].setAttribute("aria-selected", i === idx ? "true" : "false");
-    }
-    for (i = 0; i < panes.length; i++) { panes[i].className = "subsubtab" + (panes[i].id === "subtab-" + name ? " on" : ""); }
-    window.scrollTo(0, 0);
-  }
   function wireTabs(list, fn) {
     var i;
     for (i = 0; i < list.length; i++) {
@@ -1557,7 +1416,6 @@ table.matrix .switch { min-height:36px; }
     }
   }
   wireTabs(tabs, switchTab);
-  wireTabs(subtabs, switchSubtab);
   $("tab-prev").addEventListener("click", function () { stepTab(-1); });
   $("tab-next").addEventListener("click", function () { stepTab(1); });
   $("save-all").addEventListener("click", function () {
@@ -1639,7 +1497,6 @@ table.matrix .switch { min-height:36px; }
       applyTabVisibility();
     }
     if (t && t.id === "add-league") { loadTeams(t.value, $("add-team")); }
-    if (t && t.id === "add-sport") { loadTeams2(); }
     if (t && t.id === "f-provider") { loadTeams($("add-league").value, $("add-team")); }
     if (t && t.getAttribute("data-feed")) {
       var id = t.getAttribute("data-feed"), i = feeds.indexOf(id);
@@ -1700,28 +1557,20 @@ table.matrix .switch { min-height:36px; }
     }
   }, true);
 
-  // Remove buttons (clubs and picks): amber confirmation in place, then save right away.
+  // Remove buttons (clubs): amber confirmation in place, then save right away.
   document.body.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || t.getAttribute("data-act") !== "rm") { return; }
     var box = t.parentNode, n;
-    while (box && !box.getAttribute("data-id") && !box.getAttribute("data-i")) { box = box.parentNode; }
+    while (box && !box.getAttribute("data-id")) { box = box.parentNode; }
     if (!box) { return; }
-    var cid = box.getAttribute("data-id"), idx = box.getAttribute("data-i"), name = "";
-    if (cid) {
-      for (n = 0; n < clubs.length; n++) { if (clubs[n].id === cid) { name = clubs[n].name; break; } }
-    } else {
-      name = (picks[parseInt(idx, 10)] && picks[parseInt(idx, 10)].name) || tr("pickTarget");
-    }
+    var cid = box.getAttribute("data-id"), name = "";
+    if (!cid) { return; }
+    for (n = 0; n < clubs.length; n++) { if (clubs[n].id === cid) { name = clubs[n].name; break; } }
     confirmHere(t, name, function () {
-      if (cid) {
-        var i;
-        for (i = 0; i < clubs.length; i++) { if (clubs[i].id === cid) { clubs.splice(i, 1); } }
-        renderClubs();
-      } else {
-        picks.splice(parseInt(idx, 10), 1);
-        renderPicks();
-      }
+      var i;
+      for (i = 0; i < clubs.length; i++) { if (clubs[i].id === cid) { clubs.splice(i, 1); } }
+      renderClubs();
       save().catch(function (err) { say(tr("err") + err.message, "err"); });
     });
   });
@@ -1742,27 +1591,6 @@ table.matrix .switch { min-height:36px; }
     renderClubs(); 
     act(this, save().then(function () { say(tr("saved") + " (" + name + ")", "ok"); }));
   });
-  $("add-pick").addEventListener("click", function () {
-    var sp = $("add-sport").value, el = $("add-team2"), meta = null, i, name = "", team = "";
-    if (!sp) { sayPick(tr("noSport"), "err"); return; }
-    if (cfg.maxPicks && picks.length >= cfg.maxPicks) { sayPick(tr("pickLimit") + cfg.maxPicks, "err"); return; }
-    for (i = 0; i < cfg.otherSports.length; i++) { if (cfg.otherSports[i].id === sp) { meta = cfg.otherSports[i]; } }
-    if (!meta) { return; }
-    if (pickListError) { sayPick(tr(meta.teams ? "noTeams" : "noRaces"), "err"); return; }
-    if (!el.value) { sayPick(tr(meta.teams ? "noTeams" : "noRaces"), "err"); return; }
-    team = el.value;
-    for (i = 0; i < el.options.length; i++) { if (el.options[i].value === team) { name = el.options[i].text; } }
-    if (!name) { name = team; }
-    // Team picks are unique by team id, race picks by ESPN event id (name only for old configs).
-    var key = team;
-    for (i = 0; i < picks.length; i++) {
-      if (picks[i].sport === sp && (picks[i].teamId || picks[i].name) === key) { sayPick(tr("err") + "already added", "err"); return; }
-    }
-    picks.push({ sport: sp, league: sp, teamId: team, name: name });
-    renderPicks();
-    act(this, save().then(function () { sayPick(tr("saved") + " (" + name + ")", "ok"); }));
-  });
-
   // ---- custom places -------------------------------------------------------------------------------------------------------
   $("place-find").addEventListener("click", function () {
     var name = $("place-search").value.replace(/^\s+|\s+$/g, "");
@@ -1815,7 +1643,6 @@ table.matrix .switch { min-height:36px; }
 
   $("t-civ").addEventListener("click", function () { act(this, test("civ")); });
   $("save-football").addEventListener("click", function () { saveOnly(this); });
-  $("save-others").addEventListener("click", function () { saveOnly(this); });
   $("check").addEventListener("click", function () {
     act(this, api("poll", {}).then(function () { return new Promise(function (r) { setTimeout(r, 1500); }); }).then(state));
   });
@@ -1827,7 +1654,6 @@ table.matrix .switch { min-height:36px; }
   $("t-start").addEventListener("click", function () { act(this, test("start")); });
   $("t-end").addEventListener("click", function () { act(this, test("end")); });
   $("t-next").addEventListener("click", function () { act(this, test("next")); });
-  $("t-score").addEventListener("click", function () { act(this, test("score")); });
   $("savekey").addEventListener("click", function () {
     act(this, api("config", { apiKey: $("apikey").value }).then(function () {
       $("apikey").value = ""; note("keymsg", tr("keyset"), "ok"); return state();

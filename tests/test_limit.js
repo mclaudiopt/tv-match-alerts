@@ -47,19 +47,19 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
 (async function () {
   shard.start(); await wait(150);
   // Five different test banners fired back to back.
-  for (var i = 0; i < 5; i++) { await post('test', { kind: ['goal','card','start','end','score'][i] }); }
+  for (var i = 0; i < 5; i++) { await post('test', { kind: ['goal','card','start','end','half'][i] }); }
   await wait(4500);
   console.log('sent after 4.5s: ' + sent.map(function (x) { return x.body.title; }).join(' | '));
   assert(sent.length === 4, 'only 4 banners go out in the first minute (' + sent.length + ')');
   var gaps = [];
   for (var g = 1; g < sent.length; g++) { gaps.push(sent[g].at - sent[g - 1].at); }
   assert(Math.min.apply(null, gaps) >= 950, 'banners are at least 1 s apart (' + gaps.join(',') + ')');
-  assert(!sent.some(function (x) { return x.body.title === 'Score update'; }), 'the fifth banner is still waiting');
+  assert(!sent.some(function (x) { return x.body.title === 'Half-time'; }), 'the fifth banner is still waiting');
 
   // Move the clock past the minute boundary: the next enqueue drains the queue, nothing is lost.
   offset += 61000;
   await post('test', { kind: 'goal' }); await wait(200);
-  assert(sent.some(function (x) { return x.body.title === 'Score update'; }), 'the queued fifth banner is delivered later');
+  assert(sent.some(function (x) { return x.body.title === 'Half-time'; }), 'the queued fifth banner is delivered later');
 
   shard.stop();
   console.log('\nALL GOOD');

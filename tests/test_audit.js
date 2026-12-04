@@ -1,5 +1,5 @@
 'use strict';
-// Regressions from the code audit: legacy baselines, explicitly empty sim clubs, wrong config
+// Regressions from the code audit: explicitly empty sim clubs, wrong config
 // types and malformed query strings must not break the Shard.
 var https = require('https'), http = require('http');
 
@@ -13,17 +13,10 @@ function respond(cb, code, text) {
   setImmediate(function () { r.emit('data', text); r.emit('end'); });
   cb(r); return r;
 }
-function race(id, name) {
-  return { id: id, name: name, date: new Date().toISOString(), status: { type: { state: 'in' } },
-    competitions: [{ competitors: [
-      { order: 1, athlete: { id: 'd1', displayName: 'Alonso' } },
-      { order: 2, athlete: { id: 'd2', displayName: 'Norris' } }
-    ] }] };
-}
 https.get = function (opt, cb) {
   setImmediate(function () {
     if (/espn/.test(opt.host) && /scoreboard/.test(opt.path)) {
-      return void respond(cb, 200, JSON.stringify({ events: /racing\/f1/.test(opt.path) ? [race('r1', 'Race One')] : [] }));
+      return void respond(cb, 200, JSON.stringify({ events: [] }));
     }
     if (/geocoding/.test(opt.host)) { return void respond(cb, 200, '{"results":[]}'); }
     respond(cb, 200, '{}');
@@ -34,12 +27,11 @@ http.get = function (opt, cb) { return respond(cb, 500, ''); };
 http.request = function () { var rq = emitter(); rq.write = function () {}; rq.end = function () {}; return rq; };
 
 var factory = require('../index.js');
-// A baseline written by an older Shard has no `keys`; it must be treated as empty.
 var store = {
   modules: { sport: true, weather: false, news: false }, lang: 'en', civ: { enabled: false },
   football: { provider: 'espn', clubs: [] },
-  others: { picks: [{ sport: 'f1', teamId: 'r1', name: 'Race One' }, { sport: 'f1', teamId: 'stale', name: 'Old Race' }] },
-  history: { last: { 'other:f1:r1|espn-r1': { at: Date.now(), state: 'in', desc: 'Race One', our: 0, opp: 0 } } }
+  // Saved by a version that still had other sports: ignored, and dropped on the next save.
+  others: { picks: [{ sport: 'basketball', teamId: '13', name: 'Old pick' }] }
 };
 var shard = factory({ config: { get: function () { return store; }, set: function (s) { store = s; } } });
 function call(sub, method, body, url) {
@@ -57,25 +49,12 @@ function call(sub, method, body, url) {
 }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms || 100); }); }
 function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } console.log('ok - ' + msg); }
-// The poll route answers before the provider replies have been analysed, so a fixed pause loses
-// the race whenever the PC stalls for longer than it. Read the state until the watch is there;
-// after 5 s the state is returned as it is and the assertion below fails.
-async function analysed(id) {
-  var deadline = Date.now() + 5000, st = await call('state', 'GET');
-  while (!st.body.watches[id] && Date.now() < deadline) { await wait(20); st = await call('state', 'GET'); }
-  return st;
-}
-
 (async function () {
   shard.start();
-  await call('poll', 'POST', { module: 'sport' });
-  var st = await analysed('other:f1:r1');
-  assert(st.body.watches['other:f1:r1'], 'the valid race watch was analysed');
-  assert(st.body.watches['other:f1:stale'] && st.body.watches['other:f1:stale'].line === '',
-    'a stale race id does not follow the first race on the board');
-
+  var st;
   var sim = await call('config', 'POST', { sim: { clubs: [] } });
   st = await call('state', 'GET');
+  assert(store.others === undefined && !st.body.config.others && !st.body.watches['other:basketball:13'], 'a legacy other-sports block is dropped');
   assert(sim.code === 200 && st.body.config.sim.clubs.length === 0, 'an explicitly empty sim list stays empty');
 
   var bad = await call('config', 'POST', { weather: { interval: 'abc' } });

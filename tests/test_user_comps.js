@@ -1,6 +1,6 @@
 'use strict';
-// 0.5.57, point 3: the match provider polls only the competitions saved for the followed clubs
-// and the chosen other sports. It must never walk the whole COMPS list, the other competitions of
+// 0.5.57, point 3: the match provider polls only the competitions saved for the followed clubs.
+// It must never walk the whole COMPS list, the other competitions of
 // a club's country, or a competition the user unticked.
 var https = require('https'), http = require('http');
 var paths = [], sent = [];
@@ -33,19 +33,18 @@ http.request = function (opt, cb) {
 };
 
 var factory = require('../index.js');
-function base(clubs, picks) {
+function base(clubs) {
   return {
     modules: { sport: true, weather: false, news: false }, lang: 'en',
     football: { provider: 'espn', clubs: clubs,
       alerts: { goal: true, against: true, card: true, sub: true, varNo: true, penalty: true, penMiss: true, start: true, half: true, end: true },
-      goalSeconds: 30, otherSeconds: 10, nextGame: { enabled: false, minutes: 30 } },
-    others: { picks: picks || [] }
+      goalSeconds: 30, otherSeconds: 10, nextGame: { enabled: false, minutes: 30 } }
   };
 }
 var configStore = base([
   { id: '2250', name: 'Sporting CP', league: 'por.1', comps: ['por.1'] },
   { id: '1929', name: 'Benfica', league: 'eng.1', comps: [] }   // every competition unticked
-], [{ sport: 'basketball', teamId: '13', name: 'Boston Celtics', league: 'basketball' }]);
+]);
 function make() { return factory({ config: { get: function () { return configStore; }, set: function (s) { configStore = s; } } }); }
 function post(shard, sub, body) {
   return new Promise(function (resolve) {
@@ -71,8 +70,7 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   var got = scoreboards();
   console.log('polled: ' + got.join(', '));
   assert(got.indexOf('soccer/por.1') >= 0, 'the competition ticked for the first club is polled');
-  assert(got.indexOf('basketball/nba') >= 0, 'the chosen other sport is polled');
-  assert(got.length === 2, 'exactly the two selected competitions are polled (' + got.length + ')');
+  assert(got.length === 1, 'exactly the one selected competition is polled (' + got.length + ')');
   assert(got.indexOf('soccer/eng.1') < 0, 'the club with all competitions unticked adds no request');
   assert(got.indexOf('soccer/por.taca.portugal') < 0 && got.indexOf('soccer/uefa.champions') < 0,
     'the country and European competitions of a followed club are not added');
@@ -80,7 +78,7 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   s1.stop();
 
   // An old config without `comps` keeps the previous behaviour: league, country cups and European competitions.
-  configStore = base([{ id: '2250', name: 'Sporting CP', league: 'por.1' }], []);
+  configStore = base([{ id: '2250', name: 'Sporting CP', league: 'por.1' }]);
   paths = [];
   var s2 = make(); s2.start(); await wait(150);
   await post(s2, 'poll', { module: 'sport' }); await wait(500);

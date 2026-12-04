@@ -52,7 +52,6 @@ var store = {
   football: { provider: 'espn', clubs: [{ id: '2250', name: 'Sporting CP', league: 'por.1', comps: ['por.1'], news: false }],
     alerts: { goal: true, against: true, card: true, sub: true, varNo: true, start: true, half: true, end: true },
     goalSeconds: 30, otherSeconds: 10, sound: false, mode: 'overlay', nextGame: { enabled: false, minutes: 30 } },
-  others: { picks: [] },
   news: { feeds: ['rtp'], interval: 30, seconds: 12, quiet: false, count: 2, sound: false, mode: 'banner' }
 };
 function make() { return factory({ config: { get: function () { return store; }, set: function (s) { store = s; } } }); }
