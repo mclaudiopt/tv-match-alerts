@@ -1,10 +1,10 @@
-# NEWS
+# News
 
 **Support the project:** if this is useful to you, you can support its author at https://ko-fi.com/L5S82BTAEM
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L5S82BTAEM)
 
-The official name of this Vetro Shard is **NEWS**. It sends **sport, weather, news and civil-protection** alerts through
+The official name of this Vetro Shard is **News**. It sends **sport, weather, news and civil-protection** alerts through
 [Notification Center](https://github.com/mclaudiopt/tv-notification-center). Everything runs on the TV; no PC is needed at
 runtime. The Shard keeps the id `match-alerts` so an existing installation keeps its configuration.
 
@@ -319,11 +319,11 @@ Goals and test goals send both crests (image = home, image2 = away) and highligh
 
 ## 0.6.0 (2026-12-04)
 
-Match events (goal, goal against, disallowed goal, cards, penalties, substitutions, kick-off, half-time and full time) can now be drawn by the Notification Center as a scene the Shard builds. The hub stays a generic renderer: it only checks and draws what NEWS sends; all football meaning, words, colours, the fixed event clock and the layout are decided here.
+Match events (goal, goal against, disallowed goal, cards, penalties, substitutions, kick-off, half-time and full time) can now be drawn by the Notification Center as a scene the Shard builds. The hub stays a generic renderer: it only checks and draws what News sends; all football meaning, words, colours, the fixed event clock and the layout are decided here.
 
 - New setting **Goal layout** in Settings, with three short options: **Bar** (`bar`, the default — today's notification, unchanged), **Corner** (`corner`, scoreboard in the corner) and **Bottom bar** (`bottom`, wide bar). The existing hidden layout card was reused and reduced to this one selector. English/Portuguese labels follow the rest of the panel.
 - `scenes.js` (pure ES5, no dependencies) turns `matchView()` into a validated notify fragment: `scene` (v1, at most 4096 bytes and 40 elements), `lane` (`corner` or `bar`), `replace` (one scene per match, a new event replaces the old one), `image`/`image2` (club crests by runtime URL) and `image3` (competition emblem by URL). No logo is stored in the repository. The approved look is kept: 55% opacity in the corner, 92% in the bottom bar; the event line stays until `hold - 2` seconds and the clock is the event minute, fixed.
-- A scene is sent only when `GET api` lists the `scene` feature. The `hold` is 12 s; when the hub also lists `dismiss`, NEWS sends `POST dismiss {source:"tv-alerts", replace:...}` just after the fade, cancelling an earlier timer when a new event arrives. `stop()` cancels pending dismissals.
+- A scene is sent only when `GET api` lists the `scene` feature. The `hold` is 12 s; when the hub also lists `dismiss`, News sends `POST dismiss {source:"tv-alerts", replace:...}` just after the fade, cancelling an earlier timer when a new event arrives. `stop()` cancels pending dismissals.
 - The ordinary notification is always built as well. An old hub ignores `scene`; a 400 refusal or a `failed` answer falls back to the normal banner (same message, category and crests), so an alert is never lost. Local validation refuses an oversized or invalid scene before it reaches the hub.
 - Goal effects follow the approved prototype: the scoring side's strip and crest pulse, the crest pops and the score bounces; a disallowed goal or a card is written on the scene without goal effects. Tests: `tests/test_scenes.js` (limits, home/away goal, disallowed goal, no crest, strict checker) and `tests/test_goal_scene.js` (lane, replace, crest URLs, dismiss and both fallbacks). 34/34 tests pass.
 

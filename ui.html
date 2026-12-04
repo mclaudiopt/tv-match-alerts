@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>NEWS</title>
+<title>News</title>
 <style>
 /* Tokens from VETRO-UI-SHARDS.md (vetro app/design-system/tokens.css). Dark only. */
 :root { color-scheme:dark;
@@ -53,7 +53,8 @@ h1 { font-size:20px; margin:0; font-weight:500; line-height:1.2; }
 h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; font-weight:700; }
 label.f { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
 /* VETRO-UI-SHARDS.md: option name left, switch with On/Off right. */
-.setting { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:8px 0; }
+.setting { display:flex; align-items:center; justify-content:flex-start; gap:16px; margin:8px 0; }
+.setting > .switch { order:-1; }   /* the toggle always comes before its text */
 .setting > label:first-child { flex:1; min-width:0; cursor:pointer; }
 .switch { display:flex; min-height:44px; align-items:center; gap:12px; cursor:pointer; flex:none; }
 .switch input { appearance:none; -webkit-appearance:none; width:40px; height:24px; margin:0; padding:0; border:1px solid var(--control); border-radius:var(--pill); background:var(--raised); position:relative; flex-shrink:0; cursor:pointer; transition:background var(--fast) var(--ease); }
@@ -155,6 +156,9 @@ details.help > summary:hover { color:var(--text); }
 .drawer .dlg { background:var(--surface); border-left:1px solid var(--border); padding:16px; overflow:auto; }
 .drawer .dhead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .drawer .dhead h2 { margin:0; font-size:18px; }
+.clubcard { border:1px solid var(--border); border-radius:var(--r); background:var(--raised); padding:10px 12px; margin:10px 0; }
+.clubhead { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+.clubcard .setting { margin:0; }
 .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:var(--r); margin:10px 0; }
 table.api { width:100%; border-collapse:collapse; font-size:13px; }
 table.api td, table.api th { padding:6px 10px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
@@ -179,7 +183,7 @@ table.matrix .switch { min-height:36px; }
 <div class="head">
   <div class="head-id">
     <div class="logo">&#9917;</div>
-    <div class="head-text"><h1 data-t="title">NEWS</h1><div class="head-lead" data-t="lead">Alerts on the TV, sent through the Notification Center.</div></div>
+    <div class="head-text"><h1 data-t="title">News</h1><div class="head-lead" data-t="lead">Alerts on the TV, sent through the Notification Center.</div></div>
   </div>
   <div class="chips" aria-label="Status">
     <span class="chip" id="chip-now"></span>
@@ -201,17 +205,6 @@ table.matrix .switch { min-height:36px; }
 <!-- ============ WEATHER ============ -->
 <div class="tab" id="tab-weather" role="tabpanel" aria-labelledby="tabbtn-weather" hidden>
   <div class="layout">
-  <div class="stage">
-    <section class="panel">
-      <h2><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h14a4 4 0 0 0-1-7.9A5.5 5.5 0 0 0 5.5 8 3.5 3.5 0 0 0 3 15z"/><path d="M6 19h9"/></svg><span data-t="weatherCard">Weather</span></h2>
-      <div class="preview-card"><span class="preview-kicker" data-t="onTv">On the TV</span>
-        <div class="live" id="pv-w-line"></div>
-        <p data-t="previewWeather">The next weather alert will look like this.</p>
-        <div><span class="chip" id="pv-w-mode">banner</span><span class="chip" id="pv-w-proactive">-</span></div>
-      </div>
-      <details class="help"><summary data-t="previewHelp">What changes on the TV</summary><p data-t="previewHelpWeather">The place and interval chosen here are used by every weather banner; style is in Settings.</p></details>
-    </section>
-  </div>
   <div class="appcols">
     <div class="stack" id="weather-column">
     <div class="card wide">
@@ -307,20 +300,9 @@ table.matrix .switch { min-height:36px; }
   </div>
 </div>
 
-<!-- ============ NEWS ============ -->
+<!-- ============ News ============ -->
 <div class="tab" id="tab-news" role="tabpanel" aria-labelledby="tabbtn-news" hidden>
   <div class="layout">
-  <div class="stage">
-    <section class="panel">
-      <h2><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span data-t="preview">Preview</span></h2>
-      <div class="preview-card"><span class="preview-kicker" data-t="onTv">On the TV</span><b data-t="title">NEWS</b>
-        <div class="live" id="pv-news-line"></div>
-        <p data-t="previewNews">New headlines appear as they arrive.</p>
-        <div><span class="chip" id="pv-n-mode">banner</span><span class="chip" id="pv-n-count">1</span></div>
-      </div>
-      <details class="help"><summary data-t="previewHelp">What changes on the TV</summary><p data-t="previewHelpNews">Only headlines newer than the last check are announced, one source at a time.</p></details>
-    </section>
-  </div>
   <div class="stack">
     <div class="card wide">
       <details class="sec" open>
@@ -355,17 +337,6 @@ table.matrix .switch { min-height:36px; }
 <div class="tab on" id="tab-sport" role="tabpanel" aria-labelledby="tabbtn-sport">
   <div class="subsubtab on" id="subtab-football">
   <div class="layout">
-  <div class="stage">
-    <section class="panel">
-      <h2><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7l3 2-1 3h-4l-1-3 3-2zM7 15l2 2M17 15l-2 2"/></svg><span data-t="tabFootball">Football</span></h2>
-      <div class="preview-card"><span class="preview-kicker" data-t="onTv">On the TV</span><b data-t="tabFootball">Football</b>
-        <div class="live" id="pv-sport-line"></div>
-        <p data-t="previewSport">Goals and match events use the style chosen below.</p>
-        <div><span class="chip" id="pv-f-mode">overlay</span><span class="chip" id="pv-f-next">-</span></div>
-      </div>
-      <details class="help"><summary data-t="previewHelp">What changes on the TV</summary><p data-t="previewHelpSport">The selected club decides the crest, the name and which alerts are shown.</p></details>
-    </section>
-  </div>
   <div class="stack">
     <div class="card wide">
       <details class="sec" open>
@@ -390,14 +361,16 @@ table.matrix .switch { min-height:36px; }
         <summary data-t="alerts">Alerts</summary>
         <div class="setting"><label for="sw-21" id="sw-21-name" data-t="a_goal">Goal for my club</label><label class="switch"><input type="checkbox" role="switch" id="sw-21" data-fb="goal" aria-labelledby="sw-21-name"><span aria-hidden="true"></span></label></div>
         <div class="setting"><label for="sw-22" id="sw-22-name" data-t="a_against">Goal for the opponent</label><label class="switch"><input type="checkbox" role="switch" id="sw-22" data-fb="against" aria-labelledby="sw-22-name"><span aria-hidden="true"></span></label></div>
+        <div class="setting"><label for="sw-28" id="sw-28-name" data-t="a_start">Kick-off</label><label class="switch"><input type="checkbox" role="switch" id="sw-28" data-fb="start" aria-labelledby="sw-28-name"><span aria-hidden="true"></span></label></div>
+        <div class="setting"><label for="sw-29" id="sw-29-name" data-t="a_half">Half-time</label><label class="switch"><input type="checkbox" role="switch" id="sw-29" data-fb="half" aria-labelledby="sw-29-name"><span aria-hidden="true"></span></label></div>
+        <div class="setting"><label for="sw-30" id="sw-30-name" data-t="a_end">Full time</label><label class="switch"><input type="checkbox" role="switch" id="sw-30" data-fb="end" aria-labelledby="sw-30-name"><span aria-hidden="true"></span></label></div>
+        <details class="help"><summary data-t="moreAlerts">More alerts</summary>
         <div class="setting"><label for="sw-23" id="sw-23-name" data-t="a_card">Cards (both teams)</label><label class="switch"><input type="checkbox" role="switch" id="sw-23" data-fb="card" aria-labelledby="sw-23-name"><span aria-hidden="true"></span></label></div>
         <div class="setting"><label for="sw-24" id="sw-24-name" data-t="a_sub">Substitutions (my club)</label><label class="switch"><input type="checkbox" role="switch" id="sw-24" data-fb="sub" aria-labelledby="sw-24-name"><span aria-hidden="true"></span></label></div>
         <div class="setting"><label for="sw-25" id="sw-25-name" data-t="a_var">Goal disallowed</label><label class="switch"><input type="checkbox" role="switch" id="sw-25" data-fb="varNo" aria-labelledby="sw-25-name"><span aria-hidden="true"></span></label></div>
         <div class="setting"><label for="sw-26" id="sw-26-name" data-t="a_pen">Penalty awarded</label><label class="switch"><input type="checkbox" role="switch" id="sw-26" data-fb="penalty" aria-labelledby="sw-26-name"><span aria-hidden="true"></span></label></div>
         <div class="setting"><label for="sw-27" id="sw-27-name" data-t="a_penMiss">Penalty missed or saved</label><label class="switch"><input type="checkbox" role="switch" id="sw-27" data-fb="penMiss" aria-labelledby="sw-27-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-28" id="sw-28-name" data-t="a_start">Kick-off</label><label class="switch"><input type="checkbox" role="switch" id="sw-28" data-fb="start" aria-labelledby="sw-28-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-29" id="sw-29-name" data-t="a_half">Half-time</label><label class="switch"><input type="checkbox" role="switch" id="sw-29" data-fb="half" aria-labelledby="sw-29-name"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="sw-30" id="sw-30-name" data-t="a_end">Full time</label><label class="switch"><input type="checkbox" role="switch" id="sw-30" data-fb="end" aria-labelledby="sw-30-name"><span aria-hidden="true"></span></label></div>
+        </details>
       </details>
     </div>
     <div class="card wide">
@@ -419,10 +392,13 @@ table.matrix .switch { min-height:36px; }
       </details>
     </div>
     <div class="card wide">
+      <div class="row">
+        <button type="button" class="p" id="save-football" data-t="save">Save</button>
+      </div>
+      <details class="help"><summary data-t="testsTitle">Tests</summary>
       <label class="f" for="test-club" data-t="testWith">Test with</label>
       <select id="test-club" style="max-width:340px"></select>
       <div class="row">
-        <button type="button" class="p" id="save-football" data-t="save">Save</button>
         <button type="button" class="g" id="t-goal" data-t="testgoal">Test: goal</button>
         <button type="button" class="g" id="t-against" data-t="testag">Test: goal against</button>
         <button type="button" class="g" id="t-card" data-t="testcard">Test: card</button>
@@ -430,9 +406,11 @@ table.matrix .switch { min-height:36px; }
         <button type="button" class="g" id="t-end" data-t="testend">Test: full time</button>
         <button type="button" class="g" id="t-next" data-t="testNext">Test: kick-off warning</button>
       </div>
+      </details>
     </div>
   </div>
   </div>
+</div>
 </div>
 
 <!-- ============ SETTINGS ============ -->
@@ -441,10 +419,6 @@ table.matrix .switch { min-height:36px; }
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="generalCard">General</summary>
-        <div class="preview-card" style="margin-bottom:12px"><span class="preview-kicker" data-t="onTv">On the TV</span>
-          <p data-t="previewSetup">Each module sends its own alerts through the Notification Center.</p>
-          <div><span class="chip" id="pv-mod-sport">Sport</span><span class="chip" id="pv-mod-weather">Weather</span><span class="chip" id="pv-mod-news">News</span></div>
-        </div>
         <div class="modgrid">
           <div class="setting"><label for="m-sport" id="m-sport-name" data-t="sport">Sport</label><label class="switch"><input type="checkbox" role="switch" id="m-sport" aria-labelledby="m-sport-name"><span aria-hidden="true"></span></label></div>
           <div class="setting"><label for="m-weather" id="m-weather-name" data-t="weather">Weather</label><label class="switch"><input type="checkbox" role="switch" id="m-weather" aria-labelledby="m-weather-name"><span aria-hidden="true"></span></label></div>
@@ -635,7 +609,7 @@ table.matrix .switch { min-height:36px; }
   var $ = function (id) { return document.getElementById(id); };
   var T = {
     en: {
-      title:"NEWS", saveAll:"Save all", testAll:"Test", tabPrev:"Previous", tabNext:"Next", unsaved:"Unsaved changes", savedAt:"Saved at ",
+      title:"News", saveAll:"Save all", testAll:"Test", tabPrev:"Previous", tabNext:"Next", unsaved:"Unsaved changes", savedAt:"Saved at ",
       tabWork:"Work", tabSettings:"Settings", tabSystem:"System", tabSport:"Sport", tabWeather:"Weather", tabNews:"News", tabFootball:"Football", 
       techApi:"API and examples", diagTitle:"Diagnostics", diagWatches:"Watched", diagLog:"Log", diagHealth:"Providers", clearLog:"Clear log", confirmClear:"Click again: clear log", noAnswer:"No answer from the Shard: open the panel again",
       modules:"Modules", sport:"Sport", weather:"Weather", news:"News", now:"Right now",
@@ -663,7 +637,7 @@ table.matrix .switch { min-height:36px; }
       err:"Error: ", sent:"Test sent.", loading:"Loading...", noTeams:"No team list for this league.",
       keyok:"Key OK - remaining today: ", keynone:"No key saved yet.", keyset:"A key is saved.",
       onlysoccer:"API-Football works for football only.", chooseOne:"Pick at least one source.",
-      clubNewsShort:"Club news", add:"Add", mode_banner:"Samsung", mode_full:"Full screen", mode_overlay:"Bar", mode_both:"Both", mode_glass:"Glass bar", mode_panel:"Panel",
+      clubNewsShort:"Club news", compsTitle:"Competitions", add:"Add", mode_banner:"Samsung", mode_full:"Full screen", mode_overlay:"Bar", mode_both:"Both", mode_glass:"Glass bar", mode_panel:"Panel",
       addPlaceTitle:"Add a place", addPlaceNote:"search by name", find:"Find", addPlace:"Add selected", findFirst:"Search for a place first.",
       noPlaces:"No place found.", found:"Found: ", placeAdded:"Added", placeRemoved:"Removed",
       none:"None", 
@@ -680,7 +654,7 @@ table.matrix .switch { min-height:36px; }
       clubAlertsTitle:"Alerts for this club", custom:"custom", inherited:"inherited (global)", useGlobal:"Use global",
       volume:"Volume", ncDefault:"Notification Center default",
       lead:"Alerts on the TV, sent through the Notification Center.", preview:"Preview", onTv:"On the TV", previewHelp:"What changes on the TV",
-      previewSetup:"Each module sends its own alerts through the Notification Center.",
+      moreAlerts:"More alerts", testsTitle:"Tests",
       previewWeather:"The next weather alert will look like this.", previewHelpWeather:"The place and interval chosen here are used by every weather banner; style is in Settings.",
       previewNews:"New headlines appear as they arrive.", previewHelpNews:"Only headlines newer than the last check are announced, one source at a time.",
       previewSport:"Goals and match events use the style chosen in Settings.", previewHelpSport:"The selected club decides the crest, the name and which alerts are shown; style is in Settings.",
@@ -697,7 +671,7 @@ table.matrix .switch { min-height:36px; }
       chipActive:"Alerts active", chipIdle:"No modules on", chipOnline:"Connected", chipRetry:"Try again", chipLoading:"Loading...", depFallback:"NC ?"
     },
     pt: {
-      title:"NEWS", saveAll:"Guardar tudo", testAll:"Testar", tabPrev:"Anterior", tabNext:"Seguinte", unsaved:"Altera\u00E7\u00F5es por guardar", savedAt:"Guardado \u00E0s ",
+      title:"News", saveAll:"Guardar tudo", testAll:"Testar", tabPrev:"Anterior", tabNext:"Seguinte", unsaved:"Altera\u00E7\u00F5es por guardar", savedAt:"Guardado \u00E0s ",
       tabWork:"Trabalho", tabSettings:"Defini\u00E7\u00F5es", tabSystem:"Sistema", tabSport:"Desporto", tabWeather:"Tempo", tabNews:"Not\u00EDcias", tabFootball:"Futebol", 
       techApi:"API e exemplos", diagTitle:"Diagn\u00F3stico", diagWatches:"Acompanhados", diagLog:"Registo", diagHealth:"Fornecedores", clearLog:"Limpar registo", confirmClear:"Clique outra vez: limpar registo", noAnswer:"Sem resposta do Shard: abra o painel novamente",
       modules:"M\u00F3dulos", sport:"Desporto", weather:"Tempo", news:"Not\u00EDcias", now:"Agora",
@@ -742,7 +716,7 @@ table.matrix .switch { min-height:36px; }
       clubAlertsTitle:"Alertas deste clube", custom:"personalizados", inherited:"herdados (globais)", useGlobal:"Herdar globais",
       volume:"Volume", ncDefault:"Predefini\u00E7\u00E3o do Notification Center",
       lead:"Avisos na TV, enviados pelo Notification Center.", preview:"Pr\u00E9-visualiza\u00E7\u00E3o", onTv:"Na TV", previewHelp:"O que muda na TV",
-      previewSetup:"Cada m\u00F3dulo envia os seus avisos pelo Notification Center.",
+      moreAlerts:"Mais alertas", testsTitle:"Testes",
       previewWeather:"O pr\u00F3ximo aviso de tempo ter\u00E1 este aspeto.", previewHelpWeather:"O local e o intervalo escolhidos aqui s\u00E3o usados em todos os avisos de tempo; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
       previewNews:"As manchetes novas aparecem \u00E0 medida que chegam.", previewHelpNews:"S\u00F3 s\u00E3o anunciadas manchetes mais recentes do que a \u00FAltima verifica\u00E7\u00E3o, uma fonte de cada vez.",
       previewSport:"Os golos e os eventos do jogo usam o estilo escolhido em Defini\u00E7\u00F5es.", previewHelpSport:"O clube escolhido decide o emblema, o nome e os alertas mostrados; o estilo est\u00E1 em Defini\u00E7\u00F5es.",
@@ -1005,57 +979,31 @@ table.matrix .switch { min-height:36px; }
   }
   // Matrix: one column per club, one row per option, a switch in each cell. IDs and data-* attrs
   // are unchanged so the existing change/click handlers keep working.
+  // One card per club (no matrix): the five main alerts and club news first, the rest and the competitions folded.
+  function clubRow(id, name, checked, attrs) {
+    return '<div class="setting"><label for="' + id + '" id="' + id + '-name">' + esc(name) + '</label>' +
+      '<label class="switch"><input type="checkbox" role="switch" id="' + id + '" ' + attrs + ' aria-labelledby="' + id + '-name"' +
+      (checked ? " checked" : "") + '><span aria-hidden="true"></span></label></div>';
+  }
   function renderClubs() {
-    var box = $("clubs"), i, j, k, html = "", allComps = [], seen = {};
+    var box = $("clubs"), i, j, k, html = "", main = { goal: 1, against: 1, start: 1, half: 1, end: 1 };
     if (!clubs.length) { box.innerHTML = '<div class="msg">' + esc(tr("noClubs")) + "</div>"; return; }
-    // Union of every club's competitions, in first-seen order.
     for (i = 0; i < clubs.length; i++) {
-      var cs = compsFor(clubs[i].league);
-      for (j = 0; j < cs.length; j++) {
-        if (!seen[cs[j].id]) { seen[cs[j].id] = true; allComps.push(cs[j]); }
+      var cl = clubs[i], eff = effAlerts(cl), cs = compsFor(cl.league), top = "", more = "", cmps = "", al, aid;
+      for (j = 0; j < CLUB_ALERTS.length; j++) {
+        al = CLUB_ALERTS[j]; aid = "cal-" + esc(cl.id) + "-" + j;
+        var row = clubRow(aid, tr(al[1]), eff[al[0]], 'data-cal="' + esc(cl.id) + '" data-key="' + al[0] + '"');
+        if (main[al[0]]) { top += row; } else { more += row; }
       }
-    }
-    html = '<div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">' + esc(tr("clubs")) + "</th>";
-    for (i = 0; i < clubs.length; i++) {
-      var cl = clubs[i];
-      html += '<th scope="col" data-id="' + esc(cl.id) + '"><div class="head-club"><b>' + esc(cl.name) + '</b><span class="small">' + esc(cl.league) + "</span>";
-      html += '<div class="row"><button type="button" class="x" data-act="rm">' + esc(tr("remove")) + "</button></div></div></th>";
-    }
-    html += "</tr></thead><tbody>";
-    // Competition rows.
-    for (j = 0; j < allComps.length; j++) {
-      html += '<tr><th scope="row">' + esc(allComps[j].name) + "</th>";
-      for (i = 0; i < clubs.length; i++) {
-        var cl2 = clubs[i], cs2 = compsFor(cl2.league), idx = -1;
-        for (k = 0; k < cs2.length; k++) { if (cs2[k].id === allComps[j].id) { idx = k; break; } }
-        if (idx < 0) { html += '<td data-id="' + esc(cl2.id) + '">\u2014</td>'; continue; }
-        var cid = "cmp-" + esc(cl2.id) + "-" + j;
-        html += '<td data-id="' + esc(cl2.id) + '"><div class="setting"><label for="' + cid + '" id="' + cid + '-name" class="sr-only">' + esc(allComps[j].name) + '</label>' +
-          '<label class="switch"><input type="checkbox" role="switch" id="' + cid + '" data-comp="' + esc(allComps[j].id) + '" aria-labelledby="' + cid + '-name"' +
-          (cl2.comps.indexOf(allComps[j].id) >= 0 ? " checked" : "") + '><span aria-hidden="true"></span></label></div></td>';
+      for (k = 0; k < cs.length; k++) {
+        cmps += clubRow("cmp-" + esc(cl.id) + "-" + k, cs[k].name, cl.comps.indexOf(cs[k].id) >= 0, 'data-comp="' + esc(cs[k].id) + '"');
       }
-      html += "</tr>";
+      html += '<div class="clubcard" data-id="' + esc(cl.id) + '"><div class="clubhead"><div><b>' + esc(cl.name) + '</b> <span class="small">' + esc(cl.league) + "</span></div>" +
+        '<button type="button" class="x" data-act="rm">' + esc(tr("remove")) + "</button></div>" + top +
+        clubRow("cnews-" + esc(cl.id), tr("clubNewsShort"), cl.news, 'data-act="news"') +
+        '<details class="help"><summary>' + esc(tr("moreAlerts")) + "</summary>" + more + "</details>" +
+        '<details class="help"><summary>' + esc(tr("compsTitle")) + "</summary>" + cmps + "</details></div>";
     }
-    // Club news row.
-    html += '<tr><th scope="row">' + esc(tr("clubNewsShort")) + "</th>";
-    for (i = 0; i < clubs.length; i++) {
-      var cl3 = clubs[i], nid = "cnews-" + esc(cl3.id);
-      html += '<td data-id="' + esc(cl3.id) + '"><div class="setting"><label for="' + nid + '" id="' + nid + '-name" class="sr-only">' + esc(tr("clubNewsShort")) + '</label>' +
-        '<label class="switch"><input type="checkbox" role="switch" id="' + nid + '" data-act="news" aria-labelledby="' + nid + '-name"' + (cl3.news ? " checked" : "") + '><span aria-hidden="true"></span></label></div></td>';
-    }
-    html += "</tr>";
-    // Alert rows.
-    for (j = 0; j < CLUB_ALERTS.length; j++) {
-      html += '<tr><th scope="row">' + esc(tr(CLUB_ALERTS[j][1])) + "</th>";
-      for (i = 0; i < clubs.length; i++) {
-        var cl4 = clubs[i], aid = "cal-" + esc(cl4.id) + "-" + j;
-        html += '<td data-id="' + esc(cl4.id) + '"><div class="setting"><label for="' + aid + '" id="' + aid + '-name" class="sr-only">' + esc(tr(CLUB_ALERTS[j][1])) + '</label>' +
-          '<label class="switch"><input type="checkbox" role="switch" id="' + aid + '" data-cal="' + esc(cl4.id) + '" data-key="' + CLUB_ALERTS[j][0] + '" aria-labelledby="' + aid + '-name"' +
-          (effAlerts(cl4)[CLUB_ALERTS[j][0]] ? " checked" : "") + '><span aria-hidden="true"></span></label></div></td>';
-      }
-      html += "</tr>";
-    }
-    html += "</tbody></table></div>";
     box.innerHTML = html;
   }
   // The test buttons act for one club: the one picked here, so a club with custom alerts
@@ -1280,7 +1228,6 @@ table.matrix .switch { min-height:36px; }
       }
       $("civ-status").textContent = (d.status.civ && d.status.civ.at) ?
         (tr("checked") + new Date(d.status.civ.at).toLocaleTimeString()) : "";
-      $("pv-w-line").textContent = d.status.weather.line || tr("noneyet");
       $("news-line").textContent = d.status.news.line || tr("noneyet");
 
       var wkeys = Object.keys(d.watches || {}), wh = "", wi, wv, wname;

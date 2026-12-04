@@ -1,8 +1,11 @@
-# NEWS (match-alerts) — CHANGELOG
+# News (match-alerts) — CHANGELOG
 
 Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project kept its version history there).
 
 ## 0.6.0 (2026-12-04)
+
+- Panel: one card per club (main alerts, club news, then "More alerts" and "Competitions" folded) instead of the club matrix; the "On the TV" preview cards are gone; test buttons folded under "Tests"; five main football alerts first, five more folded. The Shard is called **News** (id `match-alerts` unchanged).
+- Fix: a missing closing tag after the Other sports tab was removed nested the Settings and System tabs inside the Sport tab.
 
 - Added `scenes.js`: a pure ES5 builder that turns `matchView()` into a strict scene fragment for `POST notify` (`scene`, `lane`, `replace`, `image`, `image2`, `image3`). No logos in the repository; crests and competition emblem arrive as runtime URLs.
 - Added `football.goalLayout`: `bar` (default, unchanged behaviour), `corner` (scoreboard in a corner), `bottom` (wide bottom bar). The existing hidden layout card in Settings now offers the three short EN/PT options.

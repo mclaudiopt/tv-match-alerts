@@ -1,4 +1,4 @@
-# NEWS (Vetro Shard for Samsung TVs)
+# News (Vetro Shard for Samsung TVs)
 
 ## Rule: check the Notification Center first
 At the start of **every** request that touches this Shard, run `pwsh -File check-nc.ps1` (or
@@ -21,7 +21,7 @@ Standalone project, split from the Notification Center repository. One Shard wit
 
 ## What exists (v0.6.0)
 
-The official Shard name is **NEWS** (manifest `name` and `ui.label`, Control center label and panel title). The id stays `match-alerts` so existing installations keep their configuration; one Shard covers all four modules by decision.
+The official Shard name is **News** (manifest `name` and `ui.label`, Control center label and panel title). The id stays `match-alerts` so existing installations keep their configuration; one Shard covers all four modules by decision.
 - Penalty alerts (0.5.40): `espnEvent()` maps `Penalty - Saved` / `Penalty - Missed` (scoringPlay=false, previously dropped) to `penMiss` and `Penalty Awarded` to `penalty`; `Penalty - Scored` stays a goal. `announce()` adds "Penalty falhado" / "Penalty marcado" (taker in the message, `warn`/`info`, whistle/no icon, `reward`, normal overlay path, deduped). New switches `alerts.penalty` and `alerts.penMiss` (default on) in the Football tab and per-club config; API-Football maps its penalty detail the same way. Regression `tests/test_penalty.js` (23 tests). Notification Center is now 0.14.1 (only a new `estadio` theme; no new notify fields).
 - Half-time fix (0.5.39): `isHalfTime()` only accepts the real break (`Halftime`, `Half Time`, `Half-time`, `HT`, `Intervalo`, `Descanso`) with state `in`. ESPN's `First Half` / `Second Half` are playing time, so a kick-off no longer announces `Intervalo` together with "Começou o jogo" (seen live in Sporting 0-0 Manchester United at 1'). Regression test `tests/test_half_time.js` covers Scheduled -> First Half -> Halftime -> Second Half -> Full Time (22 tests).
 - Proactive weather warnings: `weather.proactive {enabled,minutes,rain,wind,heat,storm,windKmh,heatC}` reads Open-Meteo's hourly arrays already fetched by `pollWeather`; `checkProactive()` emits one silent banner per phenomenon per hour, deduped through `ctx.config.weatherNotified` (max 60, restored in `start()`). Open-Meteo only (IPMA daily feed has no hourly data).
@@ -49,7 +49,7 @@ The official Shard name is **NEWS** (manifest `name` and `ui.label`, Control cen
 
 - Audit fixes (0.5.37): manual tests go through the same `busy[]` guard as timers; `/api/test` can still run a disabled module; legacy `history.last` baselines without `keys` are normalized and `analyse()` errors are logged without stalling the sport poll; malformed query escapes are decoded safely; an explicitly empty `sim.clubs` stays empty; wrong config types return HTTP 400; kick decisions use the raw pre-save config; ANEPC hrefs are normalized; next-hint trimming keeps the most recent 20; proactive weather dedupe includes the place and local hour and keeps the strongest occurrence per phenomenon; `esc()` also escapes apostrophes and the `wRain` label no longer loses its hint.
 
-- Control center (0.5.38): manifest `controlCenter: {label:"NEWS"}` with `card()`/`cardSelect()`. The card offers up to 7 rows: four "Check now" actions (sport, weather, news, civ) and the next fixture; selecting one runs the same guarded manual poll. `status()` also reports the civil line and provider health for the dashboard's detail view.
+- Control center (0.5.38): manifest `controlCenter: {label:"News"}` with `card()`/`cardSelect()`. The card offers up to 7 rows: four "Check now" actions (sport, weather, news, civ) and the next fixture; selecting one runs the same guarded manual poll. `status()` also reports the civil line and provider health for the dashboard's detail view.
 - Catalog and CI (0.5.38): `scripts/es5-check.js` (`npm run lint:es5`) gates ES5 syntax before pack/install and runs in GitHub Actions alongside the 21 mocked tests. The Shard is proposed to the signed public catalog through a PR to `andrearicci93/vetro-plugins` (bundles must be served from `raw.githubusercontent.com`, not Release assets).
 
 ## Scope / not open
