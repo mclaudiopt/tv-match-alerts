@@ -37,9 +37,9 @@ h1 { font-size:20px; margin:0; font-weight:500; line-height:1.2; }
 .lang button { background:none; color:var(--muted); border:0; border-radius:0; min-height:36px; padding:6px 12px; cursor:pointer; font-size:12px; font-weight:500; }
 .lang button + button { border-left:1px solid var(--border); }
 .lang button.on { color:var(--accent); background:var(--accent-soft); }
-.tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; position:sticky; top:0; z-index:10; background:var(--bg); padding:6px 0; border-bottom:1px solid var(--border); }
-.tabs button { background:none; color:var(--muted); border:0; border-bottom:2px solid transparent; border-radius:0; min-height:44px; padding:8px 14px; cursor:pointer; font-size:14px; font-weight:500; }
-.tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
+.tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; position:sticky; top:0; z-index:10; background:var(--bg); padding:6px 0; }
+.tabs button { background:var(--raised); color:var(--text); border:1px solid var(--border); border-radius:999px; min-height:36px; padding:0 14px; cursor:pointer; font-size:13px; font-weight:400; }
+.tabs button.on { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
 .tab { display:none; }
 .tab.on { display:block; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
@@ -196,17 +196,16 @@ table.matrix .switch { min-height:36px; }
 
 <div class="tabs" role="tablist" aria-label="Sections">
   <button type="button" id="tabbtn-sport" role="tab" aria-selected="true" aria-controls="tab-sport" data-tab="sport" class="on" data-t="tabSport">Sport</button>
-  <button type="button" id="tabbtn-weather" role="tab" aria-selected="false" aria-controls="tab-weather" data-tab="weather" data-t="tabWeather">Weather</button>
-  <button type="button" id="tabbtn-news" role="tab" aria-selected="false" aria-controls="tab-news" data-tab="news" data-t="tabNews">News</button>
+  <button type="button" id="tabbtn-alerts" role="tab" aria-selected="false" aria-controls="tab-alerts" data-tab="alerts" data-t="tabAlerts">Weather &amp; news</button>
   <button type="button" id="tabbtn-setup" role="tab" aria-selected="false" aria-controls="tab-setup" data-tab="settings" data-t="tabSettings">Settings</button>
   <button type="button" id="tabbtn-tech" role="tab" aria-selected="false" aria-controls="tab-tech" data-tab="system" data-t="tabSystem">System</button>
 </div>
-
-<!-- ============ WEATHER ============ -->
-<div class="tab" id="tab-weather" role="tabpanel" aria-labelledby="tabbtn-weather" hidden>
+<!-- ============ WEATHER, CIVIL PROTECTION, HEADLINES ============ -->
+<div class="tab" id="tab-alerts" role="tabpanel" aria-labelledby="tabbtn-alerts" hidden>
   <div class="layout">
-  <div class="appcols">
+  <div class="stack">
     <div class="stack" id="weather-column">
+    <div class="card wide"><h2 data-t="tabWeather">Weather</h2></div>
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="weatherCard">Weather</summary>
@@ -221,7 +220,7 @@ table.matrix .switch { min-height:36px; }
             <div class="dur"><label for="w-interval" data-t="interval">Interval (min)</label><input type="range" id="w-interval" min="5" max="240" step="5"><b id="w-intervalv"></b></div>
           </div>
           <div>
-            <div class="small" data-t="styleInSettings">Banner style, sound and volume are in Settings.</div>
+            
           </div>
         </div>
       </details>
@@ -289,21 +288,15 @@ table.matrix .switch { min-height:36px; }
       <details class="sec" open>
         <summary data-t="interval">Interval</summary>
         <div class="dur"><label for="civ-interval" data-t="interval">Interval (min)</label><input type="range" id="civ-interval" min="5" max="240" step="5"><b id="civ-intervalv"></b></div>
-        <div class="small" data-t="styleInSettings">Banner style, sound and volume are in Settings.</div>
+        
       </details>
     </div>
     <div class="card wide">
       <div class="row"><button type="button" class="p" id="save-civ" data-t="save">Save</button><button type="button" class="g" id="t-civ" data-t="test">Test</button></div>
     </div>
   </div>
-  </div>
-  </div>
-</div>
-
-<!-- ============ News ============ -->
-<div class="tab" id="tab-news" role="tabpanel" aria-labelledby="tabbtn-news" hidden>
-  <div class="layout">
-  <div class="stack">
+  <div class="stack" id="news-column">
+    <div class="card wide"><h2 data-t="tabNews">Headlines</h2></div>
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="sources">News sources</summary>
@@ -321,7 +314,7 @@ table.matrix .switch { min-height:36px; }
           <select id="n-count"><option>1</option><option>2</option><option>3</option></select>
         </div>
         <div>
-          <div class="small" data-t="styleInSettings">Banner style, sound and volume are in Settings.</div>
+          
         </div>
         </div>
       </details>
@@ -329,6 +322,7 @@ table.matrix .switch { min-height:36px; }
     <div class="card wide">
       <div class="row"><button type="button" class="p" id="save-news" data-t="save">Save</button><button type="button" class="g" id="t-news" data-t="test">Test</button></div>
     </div>
+  </div>
   </div>
   </div>
 </div>
@@ -379,7 +373,7 @@ table.matrix .switch { min-height:36px; }
         <div class="setting"><label for="f-next-enabled" id="f-next-enabled-name" data-t="nextWarn">Warn before kick-off</label><label class="switch"><input type="checkbox" role="switch" id="f-next-enabled" aria-labelledby="f-next-enabled-name"><span aria-hidden="true"></span></label></div>
         <label class="f" for="f-next-minutes" data-t="minutesBefore">Minutes before</label>
         <select id="f-next-minutes"><option value="0">0</option><option value="15">15</option><option value="30">30</option><option value="60">60</option></select>
-        <div class="small" data-t="styleInSettings">Banner style, sound and volume are in Settings.</div>
+        
       </details>
       <details class="sec">
         <summary data-t="provider">Provider</summary>
@@ -432,71 +426,42 @@ table.matrix .switch { min-height:36px; }
 
     <div class="card wide">
       <details class="sec" open>
-        <summary data-t="appearanceCard">Appearance and duration</summary>
-        <div class="grid">
-          <div>
-            <div class="fieldgroup" data-t="tabFootball">Football</div>
-            <div class="field"><label for="f-mode" data-t="mode">Mode</label><select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
-            <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
-            <div class="dur"><label for="f-alertdelay" data-t="alertdelay">Match alert delay (s)</label><input type="range" id="f-alertdelay" min="0" max="120"><b id="f-alertdelayv"></b></div>
-          </div>
-          <div>
-            <div class="fieldgroup" data-t="weatherCard">Weather</div>
-            <div class="field"><label for="w-mode" data-t="mode">Mode</label><select id="w-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="w-seconds" data-t="seconds">Banner (s)</label><input type="range" id="w-seconds" min="0" max="30"><b id="w-secondsv"></b></div>
-            <div class="fieldgroup" data-t="tabNews">News</div>
-            <div class="field"><label for="n-mode" data-t="mode">Mode</label><select id="n-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="n-seconds" data-t="seconds">Banner (s)</label><input type="range" id="n-seconds" min="0" max="30"><b id="n-secondsv"></b></div>
-            <div class="fieldgroup" data-t="tabCiv">Civil protection</div>
-            <div class="field"><label for="civ-mode" data-t="mode">Mode</label><select id="civ-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="civ-seconds" data-t="seconds">Banner (s)</label><input type="range" id="civ-seconds" min="0" max="60"><b id="civ-secondsv"></b></div>
-          </div>
-        </div>
-        <div class="row"><button type="button" class="g" id="test-all" data-t="testAll">Test</button></div>
-      </details>
-    </div>
-
-    <!-- Goal layout: the Shard draws the scene, the hub only checks and shows it. -->
-    <div class="card wide" id="scene-layout-card">
-      <details class="sec" open>
-        <summary data-t="sceneLayout">Goal layout</summary>
-        <div class="grid">
-          <div>
-            <div class="field"><label for="f-goal-layout" data-t="goalLayout">Goal layout</label>
+        <summary data-t="styleCard">Banner style</summary>
+        <details class="help"><summary data-t="tabFootball">x</summary>
+          <div class="field"><label for="f-mode" data-t="mode">Mode</label><select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="f-goalsec" data-t="goalsec">Goal banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
+          <div class="dur"><label for="f-othersec" data-t="othersec">Other banners (s)</label><input type="range" id="f-othersec" min="0" max="30"><b id="f-othersecv"></b></div>
+          <div class="dur"><label for="f-alertdelay" data-t="alertdelay">Match alert delay (s)</label><input type="range" id="f-alertdelay" min="0" max="120"><b id="f-alertdelayv"></b></div>
+          <div class="field"><label for="f-goal-layout" data-t="goalLayout">Goal layout</label>
               <select id="f-goal-layout">
                 <option value="bar" data-t="goalBar">Bar</option>
                 <option value="corner" data-t="goalCorner">Corner</option>
                 <option value="bottom" data-t="goalBottom">Bottom bar</option>
               </select>
-            </div>
-            <div class="small" data-t="goalLayoutNote">Without scene support the normal banner is used.</div>
           </div>
-        </div>
-      </details>
-    </div>
-
-    <div class="card wide">
-      <details class="sec" open>
-        <summary data-t="soundCard">Sound</summary>
-        <div class="grid">
-          <div>
-            <div class="fieldgroup" data-t="tabFootball">Football</div>
-            <div class="field"><label for="f-sound" data-t="sound">Sound</label><select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
-          </div>
-          <div>
-            <div class="fieldgroup" data-t="weatherCard">Weather</div>
-            <div class="field"><label for="w-sound" data-t="sound">Sound</label><select id="w-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="w-volume" data-t="volume">Volume</label><input type="range" id="w-volume" min="0" max="100" step="5"><b id="w-volumev"></b></div>
-            <div class="fieldgroup" data-t="tabNews">News</div>
-            <div class="field"><label for="n-sound" data-t="sound">Sound</label><select id="n-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="n-volume" data-t="volume">Volume</label><input type="range" id="n-volume" min="0" max="100" step="5"><b id="n-volumev"></b></div>
-            <div class="fieldgroup" data-t="tabCiv">Civil protection</div>
-            <div class="field"><label for="civ-sound" data-t="sound">Sound</label><select id="civ-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
-            <div class="dur"><label for="civ-volume" data-t="volume">Volume</label><input type="range" id="civ-volume" min="0" max="100" step="5"><b id="civ-volumev"></b></div>
-          </div>
-        </div>
+          <div class="small" data-t="goalLayoutNote">Without scene support the normal banner is used.</div>
+          <div class="field"><label for="f-sound" data-t="sound">Sound</label><select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
+        </details>
+        <details class="help"><summary data-t="weatherCard">x</summary>
+          <div class="field"><label for="w-mode" data-t="mode">Mode</label><select id="w-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="w-seconds" data-t="seconds">Banner (s)</label><input type="range" id="w-seconds" min="0" max="30"><b id="w-secondsv"></b></div>
+          <div class="field"><label for="w-sound" data-t="sound">Sound</label><select id="w-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="w-volume" data-t="volume">Volume</label><input type="range" id="w-volume" min="0" max="100" step="5"><b id="w-volumev"></b></div>
+        </details>
+        <details class="help"><summary data-t="tabNews">x</summary>
+          <div class="field"><label for="n-mode" data-t="mode">Mode</label><select id="n-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="n-seconds" data-t="seconds">Banner (s)</label><input type="range" id="n-seconds" min="0" max="30"><b id="n-secondsv"></b></div>
+          <div class="field"><label for="n-sound" data-t="sound">Sound</label><select id="n-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="n-volume" data-t="volume">Volume</label><input type="range" id="n-volume" min="0" max="100" step="5"><b id="n-volumev"></b></div>
+        </details>
+        <details class="help"><summary data-t="tabCiv">x</summary>
+          <div class="field"><label for="civ-mode" data-t="mode">Mode</label><select id="civ-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="civ-seconds" data-t="seconds">Banner (s)</label><input type="range" id="civ-seconds" min="0" max="60"><b id="civ-secondsv"></b></div>
+          <div class="field"><label for="civ-sound" data-t="sound">Sound</label><select id="civ-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="civ-volume" data-t="volume">Volume</label><input type="range" id="civ-volume" min="0" max="100" step="5"><b id="civ-volumev"></b></div>
+        </details>
+        <div class="row"><button type="button" class="g" id="test-all" data-t="testAll">Test</button></div>
       </details>
     </div>
 
@@ -610,7 +575,7 @@ table.matrix .switch { min-height:36px; }
   var T = {
     en: {
       title:"News", saveAll:"Save all", testAll:"Test", tabPrev:"Previous", tabNext:"Next", unsaved:"Unsaved changes", savedAt:"Saved at ",
-      tabWork:"Work", tabSettings:"Settings", tabSystem:"System", tabSport:"Sport", tabWeather:"Weather", tabNews:"News", tabFootball:"Football", 
+      tabWork:"Work", tabAlerts:"Weather & news", styleCard:"Banner style", tabSettings:"Settings", tabSystem:"System", tabSport:"Sport", tabWeather:"Weather", tabNews:"Headlines", tabFootball:"Football", 
       techApi:"API and examples", diagTitle:"Diagnostics", diagWatches:"Watched", diagLog:"Log", diagHealth:"Providers", clearLog:"Clear log", confirmClear:"Click again: clear log", noAnswer:"No answer from the Shard: open the panel again",
       modules:"Modules", sport:"Sport", weather:"Weather", news:"News", now:"Right now",
       weatherCard:"Weather", place:"Place", interval:"Interval (min)", seconds:"Banner (s)", mode:"Mode",
@@ -672,7 +637,7 @@ table.matrix .switch { min-height:36px; }
     },
     pt: {
       title:"News", saveAll:"Guardar tudo", testAll:"Testar", tabPrev:"Anterior", tabNext:"Seguinte", unsaved:"Altera\u00E7\u00F5es por guardar", savedAt:"Guardado \u00E0s ",
-      tabWork:"Trabalho", tabSettings:"Defini\u00E7\u00F5es", tabSystem:"Sistema", tabSport:"Desporto", tabWeather:"Tempo", tabNews:"Not\u00EDcias", tabFootball:"Futebol", 
+      tabWork:"Trabalho", tabAlerts:"Tempo e not\u00EDcias", styleCard:"Estilo dos avisos", tabSettings:"Defini\u00E7\u00F5es", tabSystem:"Sistema", tabSport:"Desporto", tabWeather:"Tempo", tabNews:"Manchetes", tabFootball:"Futebol", 
       techApi:"API e exemplos", diagTitle:"Diagn\u00F3stico", diagWatches:"Acompanhados", diagLog:"Registo", diagHealth:"Fornecedores", clearLog:"Limpar registo", confirmClear:"Clique outra vez: limpar registo", noAnswer:"Sem resposta do Shard: abra o painel novamente",
       modules:"M\u00F3dulos", sport:"Desporto", weather:"Tempo", news:"Not\u00EDcias", now:"Agora",
       weatherCard:"Tempo", place:"Local", interval:"Intervalo (min)", seconds:"Banner (s)", mode:"Modo",
@@ -1311,8 +1276,7 @@ table.matrix .switch { min-height:36px; }
   // A module switch hides its tab but never clears its configuration.
   function worktabEnabled(name) {
     if (name === "sport") { return !!$("m-sport").checked; }
-    if (name === "weather") { return !!$("m-weather").checked; }
-    if (name === "news") { return !!$("m-news").checked; }
+    if (name === "alerts") { return !!($("m-weather").checked || $("m-news").checked || $("m-civ").checked); }
     return true;
   }
   function updatePaneState() {
@@ -1324,8 +1288,8 @@ table.matrix .switch { min-height:36px; }
       pane = $(tabs[i].getAttribute("aria-controls"));
       if (pane) { pane.hidden = name !== active; }
     }
-    var civColumn = $("civ-column");
-    if (civColumn) { civColumn.hidden = !$("m-civ").checked; }
+    var cols = [["civ-column", "m-civ"], ["weather-column", "m-weather"], ["news-column", "m-news"]], ci;
+    for (ci = 0; ci < cols.length; ci++) { if ($(cols[ci][0])) { $(cols[ci][0]).hidden = !$(cols[ci][1]).checked; } }
   }
   function applyTabVisibility() {
     var i, active = tabs[currentTab()].getAttribute("data-tab"), firstVisible = -1;
