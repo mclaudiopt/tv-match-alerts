@@ -78,7 +78,7 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   offset += 61000;  // clear the global 4-per-minute window
   sent = [];
   await post('test-club', { id: '2250' }); await wait(150);
-  assert(sent.length === 1 && sent[0].level === 'warn' && sent[0].image === 'https://x/escudo.png' &&
+  assert(sent.length === 1 && sent[0].level === 'warn' && sent[0].image === 'https://a.espncdn.com/i/teamlogos/soccer/500/2250.png' && /* a custom logo URL in the config is ignored */
     sent[0].message === 'Golo meu', 'customised club is used by the button');
   var badCfg = await post('config', { sim: { clubs: [{ id: 'abc', name: 'X' }] } });
   assert(badCfg && badCfg.error, 'a bad test club is rejected');
