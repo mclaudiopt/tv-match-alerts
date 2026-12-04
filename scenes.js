@@ -77,6 +77,12 @@ function slide(dist, until) {
     return a;
 }
 
+// Type size for a name in a box: the normal size while it fits, then smaller down to min (about 0.56 of the size per character).
+function nameSize(name, width, size, min) {
+    var len = String(name || '').length || 1, fit = Math.floor((width - 8) / (0.56 * len));
+    return Math.max(min, Math.min(size, fit));
+}
+
 // Scoreboard in a corner, shown for an event: two rows, fixed event clock, club crests, event line.
 function corner(m, o, tm, ev) {
     var u = scaler(o.size), anchor = o.anchor, boxW = u(430), rowH = u(76), footH = u(52), eventH = u(56);
@@ -84,7 +90,8 @@ function corner(m, o, tm, ev) {
     var above = anchor.charAt(0) === 'b', off = ev && above ? eventH : 0;
     var h = 2 * rowH + footH + (ev ? eventH : 0), els = [], i, ry, side;
     var footY = off + 2 * rowH, evY = above ? 0 : footY + footH;
-    var names = [m.home, m.away], scores = [m.homeScore, m.awayScore];
+    // Full club names, as in the bottom bar; a long one gets a smaller type so it still fits (the hub cuts what does not).
+    var names = [m.homeName || m.home, m.awayName || m.away], scores = [m.homeScore, m.awayScore];
     var cols = [m.homeColour, m.awayColour], srcs = ['image', 'image2'];
     var have = [m.images.image, m.images.image2];
     for (i = 0; i < 2; i += 1) {
@@ -94,7 +101,7 @@ function corner(m, o, tm, ev) {
         add(els, { t: 'box', x: strip + logoW, y: ry, w: nameW, h: rowH, c: COLOR.cell, pulse: pulse(ev, side, tm.n) });
         crest(els, have[i], srcs[i], cols[i], strip + u(5), ry + u(5), u(66),
             ev && ev.fx && ev.side === side ? { t: 'pop', at: 0.15, d: 0.7, n: 2, amp: 1.25, lift: u(4) } : undefined);
-        add(els, { t: 'text', x: strip + logoW, y: ry, w: nameW, h: rowH, c: COLOR.white, s: u(40), v: names[i] });
+        add(els, { t: 'text', x: strip + logoW, y: ry, w: nameW, h: rowH, c: COLOR.white, s: nameSize(names[i], nameW, u(40), u(24)), v: names[i] });
     }
     add(els, { t: 'box', x: boxW - scoreW, y: off, w: scoreW, h: 2 * rowH, c: COLOR.paper });
     for (i = 0; i < 2; i += 1) {
