@@ -207,6 +207,12 @@ table.matrix .switch { min-height:36px; }
   <div class="appcols">
     <div class="card wide">
       <details class="sec" open>
+        <summary data-t="lastSentTv">Last message</summary>
+        <div class="msg lastmsg" id="last-tv" aria-live="polite">-</div>
+      </details>
+    </div>
+    <div class="card wide">
+      <details class="sec" open>
         <summary data-t="generalCard">General</summary>
         <div class="modgrid">
           <div class="setting"><label for="m-sport" id="m-sport-name" data-t="sport">Sport</label><label class="switch"><input type="checkbox" role="switch" id="m-sport" aria-labelledby="m-sport-name"><span aria-hidden="true"></span></label></div>
@@ -268,6 +274,12 @@ table.matrix .switch { min-height:36px; }
   <div class="layout">
   <div class="appcols">
   <div class="stack">
+    <div class="card wide">
+      <details class="sec" open>
+        <summary data-t="lastMsg">Last message</summary>
+        <div class="msg lastmsg" id="last-sport" aria-live="polite">-</div>
+      </details>
+    </div>
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="clubs">Clubs</summary>
@@ -353,6 +365,12 @@ table.matrix .switch { min-height:36px; }
   <div class="appcols">
     <div class="card wide">
       <details class="sec" open>
+        <summary data-t="lastMsg">Last message</summary>
+        <div class="msg lastmsg" id="last-news" aria-live="polite">-</div>
+      </details>
+    </div>
+    <div class="card wide">
+      <details class="sec" open>
         <summary data-t="sources">News sources</summary>
         <div class="comps" id="feeds"></div>
         <div class="small" data-t="sourcesNote">Pick as many as you like. Each source keeps its own history.</div>
@@ -388,7 +406,13 @@ table.matrix .switch { min-height:36px; }
     <div class="card wide"><h2 data-t="tabWeather">Weather</h2></div>
     <div class="card wide">
       <details class="sec" open>
-        <summary data-t="weatherCard">Weather</summary>
+        <summary data-t="lastMsg">Last message</summary>
+        <div class="msg lastmsg" id="last-weather" aria-live="polite">-</div>
+      </details>
+    </div>
+    <div class="card wide">
+      <details class="sec" open>
+        <summary data-t="forecastCard">Forecast</summary>
         <div class="grid">
           <div>
             <label class="f" for="w-place" data-t="place">Place</label>
@@ -586,7 +610,7 @@ table.matrix .switch { min-height:36px; }
       testNext:"Test: kick-off warning",
       remove:"Remove", noClubs:"No clubs yet: add one below.",
       
-      saved:"Saved.", noneyet:"Nothing yet.", checked:"Last check: ",
+      saved:"Saved.", lastMsg:"Last message", lastSentTv:"Last sent to the TV", forecastCard:"Forecast", noneyet:"Nothing yet.", checked:"Last check: ",
       err:"Error: ", sent:"Test sent.", loading:"Loading...", noTeams:"No team list for this league.",
       keyok:"Key OK - remaining today: ", keynone:"No key saved yet.", keyset:"A key is saved.",
       onlysoccer:"API-Football works for football only.", chooseOne:"Pick at least one source.",
@@ -648,7 +672,7 @@ table.matrix .switch { min-height:36px; }
       testNext:"Teste: aviso de jogo",
       remove:"Remover", noClubs:"Ainda sem clubes: adicione abaixo.",
       
-      saved:"Guardado.", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
+      saved:"Guardado.", lastMsg:"Última mensagem", lastSentTv:"Último aviso na TV", forecastCard:"Previsão", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
       err:"Erro: ", sent:"Teste enviado.", loading:"A carregar...", noTeams:"Sem lista de equipas para esta liga.",
       keyok:"Chave v\u00E1lida - restantes hoje: ", keynone:"Ainda sem chave.", keyset:"H\u00E1 uma chave guardada.",
       onlysoccer:"A API-Football s\u00F3 funciona para futebol.", chooseOne:"Escolha pelo menos uma fonte.",
@@ -875,6 +899,15 @@ table.matrix .switch { min-height:36px; }
     var pvIds = ["pv-sport-line", "pv-news-line", "pv-w-line"];
     for (var pi = 0; pi < pvIds.length; pi++) {
       if ($(pvIds[pi])) { $(pvIds[pi]).textContent = line; }
+    }
+    var lt = $("last-tv");
+    if (lt) { lt.textContent = sent ? (new Date(sent.at).toLocaleTimeString() + " - " + line) : tr("noneyet"); }
+    var lm = ["sport", "news", "weather"], lj, li, lg, le, lx;
+    for (lj = 0; lj < lm.length; lj++) {
+      lx = $("last-" + lm[lj]); if (!lx) { continue; }
+      lg = (lastState && lastState.log) || []; le = null;
+      for (li = 0; li < lg.length; li++) { if (lg[li].mod === lm[lj] && lg[li].kind !== "poll" && lg[li].kind !== "error") { le = lg[li]; break; } }
+      lx.textContent = le ? (new Date(le.at).toLocaleTimeString() + " - " + le.text) : tr("noneyet");
     }
     updateHeader();
   }
