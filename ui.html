@@ -44,13 +44,20 @@ h1 { font-size:20px; margin:0; font-weight:500; line-height:1.2; }
 .tab.on { display:block; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
 .stack { display:flex; flex-direction:column; gap:12px; }
-.appcols { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; align-items:start; }
+.appcols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row dense; gap:12px; align-items:stretch; }
+.appcols > .stack { display:contents; }
+.appcols > .stack[hidden] { display:none; }
+.col1 > .card.wide { grid-column:1; }
+.col2 > .card.wide { grid-column:2; }
+.card.span3 { grid-row:span 3; }
 .subtabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
 .subtabs button { background:var(--raised); color:var(--muted); border:1px solid var(--border); border-radius:var(--radius-control); padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
 .subtabs button.on { color:var(--text); border-color:var(--action); background:var(--surface); }
 .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-surface); padding:12px 14px; }
 .card.wide { grid-column:1/-1; }
 .appcols > .card.wide { grid-column:auto; }
+.activecard { height:108px; overflow:hidden; box-sizing:border-box; }
+.lastmsg { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; font-weight:700; }
 label.f { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
 /* VETRO-UI-SHARDS.md: option name left, switch with On/Off right. */
@@ -205,7 +212,8 @@ table.matrix .switch { min-height:36px; }
 <!-- ============ SETTINGS ============ -->
 <div class="tab" id="tab-setup" role="tabpanel" aria-labelledby="tabbtn-setup" hidden>
   <div class="appcols">
-    <div class="card wide">
+  <div class="stack col1">
+    <div class="card wide activecard">
       <details class="sec" open>
         <summary data-t="lastSentTv">Last message</summary>
         <div class="msg lastmsg" id="last-tv" aria-live="polite">-</div>
@@ -225,6 +233,14 @@ table.matrix .switch { min-height:36px; }
       <div class="row"><button type="button" class="g" id="save-mod" data-t="save">Save</button><button type="button" class="p" id="save-all" data-t="saveAll">Save all</button></div>
     </div>
 
+  </div>
+  <div class="stack col2">
+    <div class="card wide activecard">
+      <details class="sec" open>
+        <summary data-t="ncCard">Check</summary>
+        <div class="msg lastmsg" id="chk-tv" aria-live="polite">-</div>
+      </details>
+    </div>
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="styleCard">Banner style</summary>
@@ -266,6 +282,7 @@ table.matrix .switch { min-height:36px; }
       </details>
     </div>
   </div>
+  </div>
 </div>
 
 <!-- ============ FOOTBALL ============ -->
@@ -273,8 +290,8 @@ table.matrix .switch { min-height:36px; }
   <div class="subsubtab on" id="subtab-football">
   <div class="layout">
   <div class="appcols">
-  <div class="stack">
-    <div class="card wide">
+  <div class="stack col1">
+    <div class="card wide activecard">
       <details class="sec" open>
         <summary data-t="lastMsg">Last message</summary>
         <div class="msg lastmsg" id="last-sport" aria-live="polite">-</div>
@@ -317,7 +334,13 @@ table.matrix .switch { min-height:36px; }
     </div>
 
   </div>
-  <div class="stack">
+  <div class="stack col2">
+    <div class="card wide activecard">
+      <details class="sec" open>
+        <summary data-t="checkCard">Check</summary>
+        <div class="msg lastmsg" id="chk-sport" aria-live="polite">-</div>
+      </details>
+    </div>
     <div class="card wide">
       <details class="sec" open>
         <summary data-t="alerts">Alerts</summary>
@@ -363,7 +386,8 @@ table.matrix .switch { min-height:36px; }
 <div class="tab" id="tab-news" role="tabpanel" aria-labelledby="tabbtn-news" hidden>
   <div class="layout">
   <div class="appcols">
-    <div class="card wide">
+  <div class="stack col1">
+    <div class="card wide activecard">
       <details class="sec" open>
         <summary data-t="lastMsg">Last message</summary>
         <div class="msg lastmsg" id="last-news" aria-live="polite">-</div>
@@ -374,6 +398,14 @@ table.matrix .switch { min-height:36px; }
         <summary data-t="sources">News sources</summary>
         <div class="comps" id="feeds"></div>
         <div class="small" data-t="sourcesNote">Pick as many as you like. Each source keeps its own history.</div>
+      </details>
+    </div>
+  </div>
+  <div class="stack col2">
+    <div class="card wide activecard">
+      <details class="sec" open>
+        <summary data-t="checkCard">Check</summary>
+        <div class="msg lastmsg" id="chk-news" aria-live="polite">-</div>
       </details>
     </div>
     <div class="card wide">
@@ -396,21 +428,22 @@ table.matrix .switch { min-height:36px; }
     </div>
   </div>
   </div>
+  </div>
 </div>
 
 <!-- ============ WEATHER + CIVIL PROTECTION ============ -->
 <div class="tab" id="tab-weather" role="tabpanel" aria-labelledby="tabbtn-weather" hidden>
   <div class="layout">
   <div class="appcols">
-    <div class="stack" id="weather-column">
+    <div class="stack col1" id="weather-column">
     <div class="card wide"><h2 data-t="tabWeather">Weather</h2></div>
-    <div class="card wide">
+    <div class="card wide activecard">
       <details class="sec" open>
         <summary data-t="lastMsg">Last message</summary>
         <div class="msg lastmsg" id="last-weather" aria-live="polite">-</div>
       </details>
     </div>
-    <div class="card wide">
+    <div class="card wide span3">
       <details class="sec" open>
         <summary data-t="forecastCard">Forecast</summary>
         <div class="grid">
@@ -464,9 +497,9 @@ table.matrix .switch { min-height:36px; }
       <div class="row"><button type="button" class="p" id="save-weather" data-t="save">Save</button><button type="button" class="g" id="t-weather" data-t="test">Test</button></div>
     </div>
   </div>
-<div class="stack" id="civ-column">
+<div class="stack col2" id="civ-column">
     <div class="card wide"><h2 data-t="tabCiv">Prote&ccedil;&atilde;o Civil</h2></div>
-    <div class="card wide">
+    <div class="card wide activecard">
       <details class="sec" open>
         <summary data-t="civNow">Active warnings</summary>
         <div id="civ-list"></div>
@@ -610,7 +643,7 @@ table.matrix .switch { min-height:36px; }
       testNext:"Test: kick-off warning",
       remove:"Remove", noClubs:"No clubs yet: add one below.",
       
-      saved:"Saved.", lastMsg:"Last message", lastSentTv:"Last sent to the TV", forecastCard:"Forecast", noneyet:"Nothing yet.", checked:"Last check: ",
+      saved:"Saved.", lastMsg:"Active", lastSentTv:"Active", checkCard:"Check", ncCard:"Notification Center", forecastCard:"Forecast", noneyet:"Nothing yet.", checked:"Last check: ",
       err:"Error: ", sent:"Test sent.", loading:"Loading...", noTeams:"No team list for this league.",
       keyok:"Key OK - remaining today: ", keynone:"No key saved yet.", keyset:"A key is saved.",
       onlysoccer:"API-Football works for football only.", chooseOne:"Pick at least one source.",
@@ -672,7 +705,7 @@ table.matrix .switch { min-height:36px; }
       testNext:"Teste: aviso de jogo",
       remove:"Remover", noClubs:"Ainda sem clubes: adicione abaixo.",
       
-      saved:"Guardado.", lastMsg:"Última mensagem", lastSentTv:"Último aviso na TV", forecastCard:"Previsão", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
+      saved:"Guardado.", lastMsg:"Active", lastSentTv:"Active", checkCard:"Verificação", ncCard:"Notification Center", forecastCard:"Previsão", noneyet:"Ainda nada.", checked:"\u00DAltima verifica\u00E7\u00E3o: ",
       err:"Erro: ", sent:"Teste enviado.", loading:"A carregar...", noTeams:"Sem lista de equipas para esta liga.",
       keyok:"Chave v\u00E1lida - restantes hoje: ", keynone:"Ainda sem chave.", keyset:"H\u00E1 uma chave guardada.",
       onlysoccer:"A API-Football s\u00F3 funciona para futebol.", chooseOne:"Escolha pelo menos uma fonte.",
@@ -909,6 +942,13 @@ table.matrix .switch { min-height:36px; }
       for (li = 0; li < lg.length; li++) { if (lg[li].mod === lm[lj] && lg[li].kind !== "poll" && lg[li].kind !== "error") { le = lg[li]; break; } }
       lx.textContent = le ? (new Date(le.at).toLocaleTimeString() + " - " + le.text) : tr("noneyet");
     }
+    var ck = ["sport", "news"], cj, cx, cs;
+    for (cj = 0; cj < ck.length; cj++) {
+      cx = $("chk-" + ck[cj]); if (!cx) { continue; }
+      cs = (lastState && lastState.status && lastState.status[ck[cj]]) || null;
+      cx.textContent = cs && cs.at ? (new Date(cs.at).toLocaleTimeString() + (cs.state ? " - " + cs.state : "") + (cs.next ? " > " + new Date(cs.next).toLocaleTimeString() : "")) : tr("noneyet");
+    }
+    if ($("chk-tv")) { $("chk-tv").textContent = "NC " + (ncVersion || "?") + " - " + tr("queued") + ": " + ((lastState && lastState.notify) ? lastState.notify.queued : 0); }
     updateHeader();
   }
   function api(path, body) {
