@@ -1,5 +1,9 @@
 # NEWS
 
+**Support the project:** if this is useful to you, you can support its author at https://ko-fi.com/L5S82BTAEM
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L5S82BTAEM)
+
 The official name of this Vetro Shard is **NEWS**. It sends **sport, weather, news and civil-protection** alerts through
 [Notification Center](https://github.com/mclaudiopt/tv-notification-center). Everything runs on the TV; no PC is needed at
 runtime. The Shard keeps the id `match-alerts` so an existing installation keeps its configuration.
