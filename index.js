@@ -1292,13 +1292,25 @@ module.exports = function (ctx) {
                     w = ws[k];
                     found = null; usedComp = '';
                     if (w.kind === 'club') {
-                        for (j = 0; j < w.comps.length && !found; j++) {
+                        // Look in every competition and take the match that matters now: a live one, then one
+                        // that just finished, then the nearest one still to come. The first competition that
+                        // merely lists a future match must not hide a live one in another competition.
+                        var best = null, bestRank = 99, bestGap = 0, cand, rank, gap;
+                        for (j = 0; j < w.comps.length; j++) {
                             hit = espn.cache(sportPath(w, w.comps[j]));
-                            if (hit) {
-                                found = findMatch(hit.events, 'soccer', w.teamId);
-                                if (found) { usedComp = w.comps[j]; }
+                            if (!hit) { continue; }
+                            cand = findMatch(hit.events, 'soccer', w.teamId);
+                            if (!cand) { continue; }
+                            gap = Math.abs((Date.parse(cand.m.date) || 0) - Date.now());
+                            if (cand.m.state === 'in') { rank = 0; }
+                            else if (cand.m.state === 'post' && gap < 4 * 3600000) { rank = 1; }
+                            else if (cand.m.state === 'pre') { rank = 2; }
+                            else { rank = 3; }
+                            if (rank < bestRank || (rank === bestRank && gap < bestGap)) {
+                                best = cand; bestRank = rank; bestGap = gap; usedComp = w.comps[j];
                             }
                         }
+                        found = best;
                     } else {
                         hit = espn.cache(sportPath(w));
                         if (hit) { found = findMatch(hit.events, w.sport, w.teamId, w.name); }
