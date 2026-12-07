@@ -108,11 +108,11 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   assert(!/SPORTING/.test(sent[0].title), 'the club with goal=false stays silent');
 
   var cfg = await post('config', { football: { clubs: [
-    { id: '2250', name: 'Sporting', league: 'por.1', comps: ['por.1'], alerts: { goal: true, against: false } },
+    { id: '2250', name: 'Sporting', league: 'por.1', comps: ['por.1'], alerts: { goal: true } },
     { id: '1929', name: 'Benfica', league: 'por.1', comps: ['por.1'] }
   ] } });
-  assert(cfg.config.football.clubs[0].alerts.goal === true && cfg.config.football.clubs[0].alerts.against === false,
-    'per-club alerts are saved through the config route');
+  assert(cfg.config.football.clubs[0].alerts.goal === true && !cfg.config.football.clubs[0].alerts.against,
+    'per-club alerts are saved through the config route (single goal type)');
 
   shard.stop();
   console.log('\nALL GOOD');

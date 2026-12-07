@@ -1,0 +1,138 @@
+'use strict';
+// News widget scene. The Shard owns the subject (the source, the words, the colours, the age of
+// the headline); the Notification Center only checks and draws the scene (boxes and text).
+// A dark blue glass card, rounded, with a big headline readable from across the room, up to three
+// lines, in the style of the news panels seen on TV. ES5, no dependencies, ASCII only (accents
+// are \uXXXX escapes).
+var scenes = require('./scenes');
+var W = 720, H = 360;
+var COL = { bg: '0b1832', bg2: '173560', white: 'ffffff', dim: 'b9c8de', line: '2a4a7a' };
+// A short fixed palette of readable accent colours: one per source, chosen from its name, so the
+// same source keeps the same colour across news items (and is never a random colour).
+var PALETTE = ['e74c3c', 'e67e22', 'f1c40f', '2ecc71', '1abc9c', '4aa3df', '9b59b6', 'e84393'];
+var WORDS = { en: { now: 'now', min: 'min ago', h: 'h ago' }, pt: { now: 'agora', min: 'min', h: 'h' } };
+// Headline text size. Normal is the current look (34 px, 62 px lines, about 35 characters per
+// line); large is the older, bigger headline (40 px, 72 px lines) whose line width W-36 folds
+// words at about 30 characters per line, still with the hyphen. The card stays 720 wide.
+var SIZES = {
+    normal: { text: 34, line: 62, head: 35 },
+    large: { text: 40, line: 72, head: 30 }
+};
+
+function R(v) { return Math.round(v); }
+function sourceColor(name) {
+    var s = String(name || ''), h = 0, i;
+    for (i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    return PALETTE[h % PALETTE.length];
+}
+// Age of the headline from its publication time (milliseconds): minutes under an hour, hours above.
+// No readable time (a test headline, for instance) reads "now"/"agora".
+function ageLabel(at, lang) {
+    var pt = lang === 'pt', w = WORDS[lang] || WORDS.en, ms, n;
+    if (!at || at <= 0) { return w.now; }
+    ms = Date.now() - at;
+    if (ms < 0) { return w.now; }
+    if (ms < 3600000) {
+        n = Math.max(0, Math.floor(ms / 60000));
+        return pt ? 'h\u00E1 ' + n + ' ' + w.min : n + ' ' + w.min;
+    }
+    n = Math.min(99, Math.floor(ms / 3600000));
+    return pt ? 'h\u00E1 ' + n + ' ' + w.h : n + ' ' + w.h;
+}
+function box(els, x, y, w, h, c, r, c2) {
+    var e = { t: 'box', x: R(x), y: R(y), w: Math.max(1, R(w)), h: Math.max(1, R(h)), c: c };
+    if (c2) { e.c2 = c2; }
+    if (r) { e.r = Math.min(60, R(r)); }
+    els.push(e);
+}
+function txt(els, x, y, w, h, c, s, v, al) {
+    var t = String(v === undefined || v === null || v === '' ? '-' : v);
+    var max = Math.max(1, Math.floor((w - 6) / (0.56 * s)));
+    els.push({ t: 'text', x: R(x), y: R(y), w: R(w), h: R(h), c: c, s: s, v: (t.length > max ? t.slice(0, max - 1) + '\u2026' : t).slice(0, 64), al: al || 'l' });
+}
+// Words are folded into at most 'n' lines of 'max' characters. A word that does not fit in the
+// space left on a line is broken with a hyphen (at least four letters on each side) instead of
+// jumping a line or being cut; when the headline still does not fit, the last line ends with an
+// ellipsis.
+function lines(text, max, n) {
+    var words = String(text || '').replace(/\s+/g, ' ').trim().split(' ');
+    var out = [], cur = '', truncated = false, i, word, avail, keep, prefix, last;
+    for (i = 0; i < words.length; i++) {
+        word = words[i];
+        if (!word) { continue; }
+        while (word.length > 0) {
+            if (out.length >= n) { truncated = true; break; }
+            avail = max - cur.length - (cur.length ? 1 : 0);
+            if (word.length <= avail) {
+                cur = cur.length ? cur + ' ' + word : word;
+                word = '';
+            } else {
+                // Keep as much of the word as fits, minus one char for the hyphen, but never less
+                // than four letters on this line and four letters on the next.
+                keep = Math.min(avail - 1, word.length - 4);
+                if (keep >= 4) {
+                    prefix = word.slice(0, keep) + '-';
+                    word = word.slice(keep);
+                    cur = cur.length ? cur + ' ' + prefix : prefix;
+                } else if (cur.length) {
+                    out.push(cur);
+                    cur = '';
+                } else {
+                    // A fresh line cannot hold the whole word: hyphenate it here to make progress.
+                    keep = Math.min(max - 1, word.length - 4);
+                    if (keep >= 4) {
+                        prefix = word.slice(0, keep) + '-';
+                        word = word.slice(keep);
+                        cur = prefix;
+                    } else {
+                        // Too short to hyphenate (fewer than 4+4 letters): take it whole; the text
+                        // element shortens it with an ellipsis if it still overflows.
+                        cur = word;
+                        word = '';
+                    }
+                }
+            }
+        }
+        if (truncated) { break; }
+    }
+    if (out.length < n && cur.length) { out.push(cur); }
+    if (out.length > n) { out.length = n; }
+    if (truncated && out.length) {
+        last = out[out.length - 1];
+        out[out.length - 1] = (last.length >= max ? last.slice(0, max - 1) : last) + '\u2026';
+    }
+    return out;
+}
+// item: { title: the whole headline, source: the feed name, at: publication time in ms, or date: a parseable date }
+// o: { hold: seconds (3-300), key: replace-key suffix, lang: 'pt' | 'en', size: 'normal' | 'large' }
+// Returns { ok: true, body: { scene, lane, replace, ttl }, bytes, elements } or { ok: false, error }.
+function build(item, o) {
+    o = o || {};
+    var it = item || {}, title = String(it.title || '').replace(/\s+/g, ' ').trim();
+    var source = String(it.source || '').replace(/\s+/g, ' ').trim() || 'News';
+    var lang = o.lang === 'pt' ? 'pt' : 'en';
+    var at = typeof it.at === 'number' ? it.at : (Date.parse(String(it.date || '')) || 0);
+    var S = SIZES[o.size] || SIZES.normal;
+    var els = [], ls, i, hold, scene, r, key;
+    if (!title) { return { ok: false, error: 'no headline' }; }
+    hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
+    // The dark blue glass card: gradient plate, rounded, with a coloured source dot on top.
+    box(els, 0, 0, W, H, COL.bg, 28, COL.bg2);
+    box(els, 18, 24, 16, 16, sourceColor(source), 8);
+    txt(els, 46, 18, W - 46 - 148, 32, COL.white, 26, source, 'l');
+    txt(els, W - 148, 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
+    box(els, 18, 62, W - 36, 3, COL.line, 1);
+    ls = lines(title, S.head, 3);
+    for (i = 0; i < ls.length; i++) { txt(els, 18, 78 + i * S.line, W - 36, S.line, COL.white, S.text, ls[i], 'l'); }
+    for (i = 0; i < els.length; i++) {
+        els[i].until = hold - 0.8;
+        els[i].anim = { t: 'slide', from: 'r', d: 0.45, dist: 400, out: true };
+    }
+    scene = { v: 1, area: { w: W, h: H, anchor: 'tr' }, opacity: 88, hold: hold, els: els };
+    r = scenes.validate(scene);
+    if (!r.ok) { return { ok: false, error: r.error }; }
+    key = String(o.key || 'news').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 24) || 'news';
+    return { ok: true, body: { scene: r.scene, lane: 'corner', replace: 'news-' + key, ttl: Math.min(3600, hold + 30) },
+        elements: r.elements, bytes: r.bytes };
+}
+module.exports = { build: build, lines: lines, sourceColor: sourceColor, ageLabel: ageLabel };

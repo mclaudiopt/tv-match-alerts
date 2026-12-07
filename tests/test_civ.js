@@ -2,7 +2,7 @@
 // Focused test for the Proteção Civil tab: IPMA district filter, ANEPC notices, keyword-filtered
 // breaking news, baseline/dedupe, level switches and NC notify fields.
 var https = require('https'), http = require('http');
-var sent = [], stage = 0, escalate = false;
+var sent = [], stage = 0, escalate = false, civNet = 0;
 function emitter() {
   var h = {};
   return { on: function (e, f) { (h[e] = h[e] || []).push(f); return this; }, emit: function (e, a) { (h[e] || []).forEach(function (f) { f(a); }); },
@@ -29,6 +29,7 @@ function todayPt() {
   return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
 }
 function serve(opt, cb) {
+  if (/api\.ipma\.pt|prociv\.gov\.pt|noticiasaominuto|api\.fogos\.pt|alertaportugal/.test(opt.host)) { civNet++; }
   if (/api\.ipma\.pt/.test(opt.host)) {
     var list = [
       warning('LRA', 'Agitação Marítima', escalate ? 'red' : 'orange', when(-1, 21), when(1, 12)),
@@ -98,10 +99,10 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   await post('poll', { module: 'civ' }); await wait(400);
   var st = await get('state');
   console.log('civ: ' + JSON.stringify(st.civ, null, 1).slice(0, 900));
-  assert(st.civ.length === 3, 'one IPMA warning, one ANEPC notice and one filtered news item (' + st.civ.length + ')');
+  assert(st.civ.length === 2, 'one IPMA warning and one ANEPC notice, no RSS news (' + st.civ.length + ')');
   assert(st.civ.filter(function (a) { return a.area === 'LSB'; }).length === 0, 'other districts are filtered out');
   assert(st.civ.some(function (a) { return a.source === 'ANEPC' && /Aviso 22/.test(a.title); }), 'ANEPC notice is parsed');
-  assert(st.civ.some(function (a) { return /evacuação/.test(a.title); }), 'breaking news with a keyword is included');
+  assert(!st.civ.some(function (a) { return /evacua\u00E7\u00E3o/.test(a.title); }), 'breaking news (RSS) is gone even with news/keywords in an old config');
   assert(sent.length === 0, 'the first poll is only a baseline');
 
   // An orange warning upgraded to red is a new alert and must be announced.
@@ -127,17 +128,23 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   var cfg = await post('config', { civ: { levels: { yellow: true } } });
   assert(cfg.config.civ.levels.yellow === true, 'yellow level switch is saved');
   stage = 2; sent = [];
+  var beforeNet = civNet;
   await post('test', { kind: 'civ' }); await wait(400);
   assert(sent.length >= 1, 'the civ test button sends a banner');
+  assert(civNet === beforeNet, 'the civ test button does not read the real sources (' + civNet + ' vs ' + beforeNet + ')');
 
   // The button must not go silent just because every active warning was already announced.
   await wait(1300);
-  sent = [];
+  sent = []; beforeNet = civNet;
   await post('test', { kind: 'civ' }); await wait(400);
   assert(sent.length >= 1, 'the civ test still sends when the warning was already seen');
+  assert(civNet === beforeNet, 'the civ test button does not read the real sources (2nd press)');
 
   await wait(1300);
   await post('config', { civ: { enabled: false } });
+  // Restart clears the 4-per-minute send window, so the button's first (yellow) banner is not held
+  // back by the rate limiter of the sends above. The Test button itself must not go silent.
+  shard.stop(); shard.start(); await wait();
   sent = [];
   await post('test', { kind: 'civ' }); await wait(400);
   assert(sent.length >= 1, 'the civ test works even with the module switched off');

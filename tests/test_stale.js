@@ -78,7 +78,7 @@ async function poll(shard) { await call(shard, 'POST', 'poll', { module: 'civ' }
   var shard = make(); shard.start(); await wait();
   var st = await poll(shard);
   var titles = st.civ.map(function (a) { return a.title; });
-  assert(titles.length === 1 && /INEM/.test(titles[0]), 'ended IPMA warning, old headline and "cinemas" are left out');
+  assert(titles.length === 0, 'ended IPMA warning is left out and no RSS news is fetched (ANEPC down)');
   anepcDown = false; sent = [];
   st = await poll(shard);
   assert(sent.length === 0, 'the first successful read of a source is only a baseline');

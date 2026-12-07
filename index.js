@@ -9,11 +9,12 @@ var https = require('https');
 var NOTIFY = '/plugins/notification-center/api/notify';
 var DISMISS = '/plugins/notification-center/api/dismiss';
 var TITLE_PRE = 'PRE-MATCH';   // exact title for the kick-off warning, real or tested
+var WX_LAYOUTS = ['text', 'square', 'horizontal', 'vertical'];   // text = the plain banner; the others draw the weather widget scene
 var GOAL_LAYOUTS = ['bar', 'corner', 'bottom'];   // bar = today's normal banner; the others draw a scene
 var SCENE_HOLD = 12;           // scene stays 12 s, the event line goes at 10 s (hold - 2)
 var SCENE_KINDS = { goal: 1, against: 1, varNo: 1, var: 1, cardY: 1, cardR: 1, penalty: 1, penMiss: 1, sub: 1, start: 1, half: 1, end: 1, score: 1 };
 var MAX_BODY = 32768, MAX_HTTP = 5000000, MAX_LOG = 60;
-var MAX_CLUBS = 3, MAX_FEEDS = 12, MAX_COMPS = 8, MAX_PLACES = 10;
+var MAX_CLUBS = 3, MAX_FEEDS = 12, MAX_COMPS = 8, MAX_PLACES = 10, MAX_WEATHER = 2;
 var E = {
     ball: String.fromCharCode(0x26BD),
     net: String.fromCharCode(0xD83E, 0xDD45),
@@ -55,7 +56,8 @@ var WEATHER_PROVIDERS = [
 var WEATHER_WHEN = [
     { id: 'always', name: 'Always' },
     { id: 'morning', name: 'Morning until 10h (today)' },
-    { id: 'night', name: 'Night after 18h (tomorrow)' }
+    { id: 'night', name: 'Night after 18h (tomorrow)' },
+    { id: 'both', name: 'Morning until 9:30 and night after 20h' }
 ];
 // IPMA warning areas (idAreaAviso -> district), from the official distrits-islands.json feed.
 var CIV_AREAS = [
@@ -132,8 +134,8 @@ var DEFAULTS = {
     // 0 / '' = "Predefini\u00E7\u00E3o do Notification Center": the field is not sent and the hub decides.
     football: {
         provider: 'espn', clubs: [],
-        alerts: { goal: true, against: true, card: true, sub: true, varNo: true, penalty: true, penMiss: true, start: true, half: true, end: true },
-        goalSeconds: 0, otherSeconds: 0, sound: '', mode: '', volume: 0,
+        alerts: { goal: true, card: true, sub: true, varNo: true, penalty: true, penMiss: true, start: true, half: true, end: true },
+        goalSeconds: 0, sound: '', mode: '', volume: 0,
         // Layout of match events: bar (today's notification) or a scene in the corner / bottom bar.
         goalLayout: 'bar',
         // Release match alerts this many seconds after the provider reports them. ESPN can run
@@ -143,10 +145,9 @@ var DEFAULTS = {
         nextGame: { enabled: true, minutes: 30 }
     },
     civ: {
-        enabled: false, district: 'LRA',
+        enabled: false, district: 'LRA', concelho: '', fires: true, alertapt: true,
         levels: { yellow: false, orange: true, red: true },
-        anepc: true, news: false,
-        keywords: 'emerg\u00EAncia,estado de alerta,evacua\u00E7\u00E3o,corte,sismo,inc\u00EAndio,inunda\u00E7\u00E3o,acidente grave,INEM,GNR,PSP,fecho',
+        anepc: true,
         interval: 10, seconds: 0, sound: '', mode: '', volume: 0
     },
     // Test-only goal buttons in the Match panel. Separate from the clubs the Shard actually follows.
@@ -158,10 +159,11 @@ var DEFAULTS = {
             { id: '142', name: 'Feyenoord', level: 'alert', msg: 'Porto 0-1 Feyenoord' }
         ]
     },
-    weather: { place: 'lisbon', custom: [], provider: 'openmeteo', when: 'always', interval: 60, seconds: 0, sound: '', mode: '', volume: 0,
+    weather: { places: [{ id: 'lisbon', name: 'Lisboa', lat: 38.7223, lon: -9.1393, when: 'always' }], provider: 'openmeteo', interval: 60, seconds: 0, sound: '', mode: '', volume: 0,
+        layout: 'square', show: { now: true, tomorrow: true, hours: true, days: true },
         proactive: { enabled: true, minutes: 120, rain: true, wind: true, heat: true, storm: true,
             rainPct: 60, windKmh: 50, heatC: 35, stormCode: 95 } },
-    news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0 },
+    news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0, textSize: 'normal' },
     lang: 'en'
 };
 // A saved boolean on/off sound is migrated to a name: on -> 'soft' (the hub's quiet default), off -> ''.
@@ -222,7 +224,7 @@ module.exports = function (ctx) {
     var VERSION = '';
     try { VERSION = String(JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')).version || ''); } catch (e) { VERSION = ''; }
     var timers = { sport: null, weather: null, news: null, civ: null };
-    var busy = { sport: false, weather: false, news: false, civ: false };
+    var busy = { sport: false, weather: false, news: false, civ: false }, busyAt = {};
     var historyAt = 0;             // last time the history was written to ctx.config
     var historySnapshot = null;    // deep copy of the last written history, for change detection
     var last = {};                 // "<watch>|<match>" -> baseline for score/state/events (persisted)
@@ -237,13 +239,14 @@ module.exports = function (ctx) {
         'site.api.espn.com': 'espn',
         'api.open-meteo.com': 'open-meteo',
         'geocoding-api.open-meteo.com': 'open-meteo',
-        'api.ipma.pt': 'civ', 'prociv.gov.pt': 'civ', 'www.noticiasaominuto.com': 'civ'
+        'api.ipma.pt': 'civ', 'prociv.gov.pt': 'civ', 'www.noticiasaominuto.com': 'civ',
+        'api.fogos.pt': 'civ', 'alertaportugal.pt': 'civ'
     };
     var status = {
-        sport: { at: 0, error: '', line: '', state: '', next: 0 },
-        weather: { at: 0, error: '', line: '', state: '', next: 0 },
-        civ: { at: 0, error: '', line: '', state: '', next: 0 },
-        news: { at: 0, error: '', line: '', state: '', next: 0 }
+        sport: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
+        weather: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
+        civ: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
+        news: { at: 0, error: '', line: '', state: '', next: 0, source: '' }
     };
     var allowedSounds = null, soundTimer = null;
     var allowedModes = ['banner', 'full', 'overlay'];   // grown from the hub's enums.mode
@@ -270,16 +273,21 @@ module.exports = function (ctx) {
         getJson: getJson, clean: clean, byId: byId, COMPS: COMPS,
         getKey: function () { var k = rawCfg().keys || {}; return k.apifootball || ''; }
     });
+    var newsscene = require('./newsscene');
     var newsApi = require('./news')({
         getUrl: getUrl, clean: clean, cutWord: cutWord, stripTags: stripTags, byId: byId,
-        FEEDS: FEEDS, GN: GN, MAX_FEEDS: MAX_FEEDS, MAX_CLUBS: MAX_CLUBS,
+        FEEDS: FEEDS, MAX_FEEDS: MAX_FEEDS,
         TXT: TXT, E: E, banner: banner, addLog: addLog,
         cfg: cfg, status: status, schedule: schedule, persistHistory: persistHistory,
-        isRunning: function () { return running && !stopped; }
+        isRunning: function () { return running && !stopped; },
+        hasScene: function () { return hasScene; },
+        newsscene: newsscene
     });
     // Pure ES5 scene builder: it never sends anything and holds no state. Only used when the hub
     // advertises the feature; an invalid scene is dropped and the normal banner goes out instead.
     var scenes = require('./scenes');
+    var wxscene = require('./wxscene');
+    var civscene = require('./civscene');
     // Thin local names keep the polling code below readable and make the move behaviour-neutral.
     function espnTeams(s, l, cb) { return espn.espnTeams(s, l, cb); }
     function compEvents(p, cb) { return espn.compEvents(p, cb); }
@@ -293,7 +301,6 @@ module.exports = function (ctx) {
     function afGet(p, cb) { return afApi.afGet(p, cb); }
     function afNorm(f) { return afApi.afNorm(f); }
     function afTeams(l, cb) { return afApi.afTeams(l, cb); }
-    function rssItems(xml, max) { return newsApi.rssItems(xml, max); }
     function pollNews(manual) { return newsApi.pollNews(manual); }
 
     // ---- small helpers --------------------------------------------------------------------------------------------------------
@@ -380,8 +387,8 @@ module.exports = function (ctx) {
         else { p.failAt = Date.now(); p.fails++; p.last = clean(String(err || 'error'), 120); }
     }
     function getVia(lib, host, p, headers, parse, cb) {
-        var done = false;
-        function end(err, data) { if (!done) { done = true; noteHealth(host, !err, err); cb(err, data); } }
+        var done = false, hard = null;
+        function end(err, data) { if (!done) { done = true; clearTimeout(hard); noteHealth(host, !err, err); cb(err, data); } }
         var h = { 'Accept-Encoding': 'identity', 'User-Agent': 'vetro-tv-alerts' }, k;
         for (k in headers) { if (headers.hasOwnProperty(k)) { h[k] = headers[k]; } }
         try {
@@ -400,6 +407,9 @@ module.exports = function (ctx) {
             });
             rq.on('error', function (e) { end(String(e && e.message || e)); });
             rq.on('timeout', function () { rq.destroy(); end('timeout'); });
+            // The `timeout` option is ignored by Node 4 (old TVs): without these a stalled request kept busy[] set forever.
+            if (rq.setTimeout) { rq.setTimeout(12000); }
+            hard = setTimeout(function () { if (!done) { try { rq.destroy(); } catch (e2) { } end('timeout'); } }, 20000);
         } catch (e) { end('request failed'); }
     }
     // Some feeds (CNN) are only served over plain HTTP; pick the module from the URL scheme.
@@ -685,7 +695,7 @@ module.exports = function (ctx) {
         // the normal banner instead of losing the alert.
         var scene = hasScene && opts.scene && opts.scene.ok ? opts.scene : null;
         if (scene) {
-            item.fallback = JSON.stringify(body);
+            if (!opts.sceneOnly) { item.fallback = JSON.stringify(body); }
             body.scene = scene.body.scene;
             body.lane = scene.body.lane;
             body.replace = scene.body.replace;
@@ -724,7 +734,7 @@ module.exports = function (ctx) {
     // Notification Center never sees the delay: it is entirely a Shard-side timer.
     var DELAYED_KINDS = { goal: 1, against: 1, cardY: 1, cardR: 1, half: 1, end: 1 };
     function sendAnnouncement(kind, w, title, msg, level, icon, seconds, opts) {
-        var delay = DELAYED_KINDS[kind] ? (w.alertDelay || 0) : 0;
+        var delay = 0;   // football alerts are always immediate (the delay setting was removed)
         if (delay <= 0) {
             banner(title, msg, level, icon, seconds, opts);
             addLog('sport', kind, title + ' - ' + msg);
@@ -739,22 +749,22 @@ module.exports = function (ctx) {
         }, delay * 1000);
         alertDelayTimers.push(timer);
     }
-    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, otherSeconds, sound, mode, lang, alertDelay }.
+    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, sound, mode, lang, alertDelay }.
     function announce(kind, w, m, ex) {
         ex = ex || {};
-        var t = TXT[w.lang], line = lineOf(m), s = w.otherSeconds, title = '', level = 'info', icon = '', msg = line;
+        var t = TXT[w.lang], line = lineOf(m), s = w.goalSeconds, title = '', level = 'info', icon = '', msg = line;
         // The scorer is the most useful piece of a goal banner: put it in the message and, when
         // known, in the title too (the NC title limit is 40 characters).
         if (ex.player) { msg = ex.player + (ex.minute ? ' (' + ex.minute + ')' : '') + ' \u00B7 ' + line; }
         if (kind === 'goal') {
             title = E.ball + ' ' + t.goal + ' ' + w.name.toUpperCase() + '!';
             if (ex.player) { title += ' ' + clean(ex.player, 16); }
-            level = 'ok'; s = w.goalSeconds;
+            level = 'ok';
         }
         else if (kind === 'against') {
             title = t.against + (ex.team || '?');
             if (ex.player) { title += ' ' + clean(ex.player, 16); }
-            level = 'warn'; icon = E.net; s = w.goalSeconds;   // a goal stays on screen as long as ours
+            level = 'warn'; icon = E.net;
         }
         else if (kind === 'cardY') { title = t.cardY + (ex.team ? ' \u00B7 ' + ex.team : ''); level = 'warn'; icon = E.yellow; }
         else if (kind === 'cardR') { title = t.cardR + (ex.team ? ' \u00B7 ' + ex.team : ''); level = 'alert'; icon = E.red; }
@@ -839,7 +849,7 @@ module.exports = function (ctx) {
         }
         return {
             id: id, name: clean(x.name || id, 40), league: lg ? lg.id : 'por.1',
-            comps: comps, news: x.news === true, alerts: alerts
+            comps: comps, alerts: alerts
         };
     }
     // A custom place is just a name and coordinates, added from the panel by searching Open-Meteo's
@@ -854,7 +864,39 @@ module.exports = function (ctx) {
         if (!name || !(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) { return null; }
         return { id: id, name: name, lat: lat, lon: lon };
     }
-    function allPlaces(c) { return PLACES.concat(c.weather.custom || []); }
+    // The weather has two fixed place slots. A slot carries the full place (built-in or custom)
+    // plus its own schedule: `when` (when to notify).
+    function customPlaces(c) {
+        var list = (c && c.weather && c.weather.places) || [], out = [], i;
+        for (i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id || '').charAt(0) === 'c') { out.push(list[i]); }
+        }
+        return out;
+    }
+    function allPlaces(c) { return PLACES.concat(customPlaces(c)); }
+    // A place id resolves against the built-in list first, then against a pool of custom places.
+    function resolvePlace(id, pool) {
+        var p = byId(PLACES, id);
+        if (p) { return { id: p.id, name: p.name, lat: p.lat, lon: p.lon }; }
+        return byId(pool || [], id) || null;
+    }
+    function normWeatherSlot(x, pool, defWhen) {
+        if (!x || typeof x !== 'object') { return null; }
+        var id = String(x.id || ''), base = resolvePlace(id, pool);
+        if (!base) { return null; }
+        return { id: base.id, name: base.name, lat: base.lat, lon: base.lon,
+            when: byId(WEATHER_WHEN, x.when) ? x.when : (defWhen || 'always') };
+    }
+    function buildPlaces(slot1Id, customList, defWhen) {
+        var out = [], seen = {}, i, p;
+        p = normWeatherSlot({ id: slot1Id }, customList, defWhen);
+        if (p && !seen[p.id]) { seen[p.id] = true; out.push(p); }
+        for (i = 0; i < (customList || []).length && out.length < MAX_WEATHER; i++) {
+            p = normWeatherSlot(customList[i], customList, defWhen);
+            if (p && !seen[p.id]) { seen[p.id] = true; out.push(p); }
+        }
+        return out;
+    }
     function normSimClub(x) {
         if (!x || typeof x !== 'object') { return null; }
         var id = String(x.id || '');
@@ -882,8 +924,9 @@ module.exports = function (ctx) {
             // block keeps exactly what it had, including the old implicit "on" without the field.
             enabled: savedCiv ? !(cv.enabled === false) : d.civ.enabled,
             district: byId(CIV_AREAS, cv.district) ? cv.district : d.civ.district,
-            levels: {}, anepc: !(cv.anepc === false), news: cv.news === true,
-            keywords: clean(cv.keywords == null ? d.civ.keywords : cv.keywords, 220),
+            concelho: clean(cv.concelho == null ? d.civ.concelho : cv.concelho, 60),
+            fires: cv.fires == null ? d.civ.fires : cv.fires === true, alertapt: cv.alertapt == null ? d.civ.alertapt : cv.alertapt === true,
+            levels: {}, anepc: !(cv.anepc === false),
             interval: clamp(cv.interval, 5, 240, d.civ.interval),
             seconds: clamp(cv.seconds, 0, 60, d.civ.seconds),
             sound: normSound(cv.sound),
@@ -907,14 +950,14 @@ module.exports = function (ctx) {
             f = r.football;
         } else if (r.sport && typeof r.sport === 'object') {
             f = { provider: r.sport.provider, clubs: [], alerts: r.sport.on, goalSeconds: r.sport.goalSeconds,
-                otherSeconds: r.sport.otherSeconds, sound: r.sport.sound, mode: r.sport.mode,
+                sound: r.sport.sound, mode: r.sport.mode,
                 alertDelay: r.sport.alertDelay };
             if (r.sport.teamId) {
                 f.clubs = [{ id: r.sport.teamId, name: r.sport.teamName, league: r.sport.league, news: false }];
             }
         } else if (r.teamId) {
-            f = { provider: r.provider, clubs: [{ id: r.teamId, name: r.teamName, league: r.league, news: false }],
-                alerts: r.on, goalSeconds: r.goalSeconds, otherSeconds: r.otherSeconds, sound: r.sound, mode: r.mode,
+            f = { provider: r.provider, clubs: [{ id: r.teamId, name: r.teamName, league: r.league }],
+                alerts: r.on, goalSeconds: r.goalSeconds, sound: r.sound, mode: r.mode,
                 alertDelay: r.alertDelay };
         }
         o.football.provider = PROVIDERS.hasOwnProperty(f.provider) ? f.provider : d.football.provider;
@@ -929,8 +972,7 @@ module.exports = function (ctx) {
             o.football.alerts[k] = typeof (f.alerts && f.alerts[k]) === 'boolean' ? f.alerts[k] : d.football.alerts[k];
         });
         o.football.goalSeconds = clamp(f.goalSeconds, 0, 60, d.football.goalSeconds);
-        o.football.otherSeconds = clamp(f.otherSeconds, 0, 30, d.football.otherSeconds);
-        o.football.alertDelay = clamp(f.alertDelay, 0, 120, d.football.alertDelay);
+        o.football.alertDelay = 0;
         o.football.goalLayout = GOAL_LAYOUTS.indexOf(f.goalLayout) >= 0 ? f.goalLayout : d.football.goalLayout;
         o.football.sound = normSound(f.sound);
         o.football.mode = normMode(f.mode, d.football.mode);
@@ -940,20 +982,36 @@ module.exports = function (ctx) {
             minutes: clamp(f.nextGame && f.nextGame.minutes, 0, 120, d.football.nextGame.minutes)
         };
 
-        o.weather.custom = [];
-        var cps = Array.isArray(w.custom) ? w.custom : [], cp, seenCp = {};
-        for (i = 0; i < cps.length && o.weather.custom.length < MAX_PLACES; i++) {
-            cp = normPlace(cps[i]);
-            if (cp && !seenCp[cp.id]) { seenCp[cp.id] = true; o.weather.custom.push(cp); }
+        // Two fixed place slots (max 2). A new config carries `places`; an old config with a single
+        // `place` and a `custom` list migrates: the selected place and the first custom become
+        // slots 1 and 2, the rest is dropped, and the old global `when` applies to both.
+        var wpl = Array.isArray(w.places) ? w.places : null;
+        var wCustom = Array.isArray(w.custom) ? w.custom : [];
+        var defWhen = byId(WEATHER_WHEN, w.when) ? w.when : d.weather.places[0].when;
+        var src = wpl ? wpl.slice(0) : [], seenWp = {}, wp;
+        if (!wpl) {
+            if (w.place) { src.push({ id: w.place }); }
+            for (i = 0; i < wCustom.length; i++) { src.push({ id: wCustom[i] && wCustom[i].id }); }
         }
-        o.weather.place = byId(allPlaces(o), w.place) ? w.place : d.weather.place;
+        o.weather.places = [];
+        for (i = 0; i < src.length && o.weather.places.length < MAX_WEATHER; i++) {
+            wp = normWeatherSlot(src[i], wpl ? wpl : wCustom, defWhen);
+            if (wp && !seenWp[wp.id]) { seenWp[wp.id] = true; o.weather.places.push(wp); }
+        }
+        if (!o.weather.places.length) { o.weather.places = [normWeatherSlot(d.weather.places[0], wCustom, defWhen)]; }
+        // Backward-compatible views (the panel used these before two place slots existed).
+        o.weather.place = o.weather.places[0] ? o.weather.places[0].id : d.weather.places[0].id;
+        o.weather.custom = customPlaces(o);
+        o.weather.when = o.weather.places[0] ? o.weather.places[0].when : defWhen;
         o.weather.interval = clamp(w.interval, 5, 240, d.weather.interval);
         o.weather.seconds = clamp(w.seconds, 0, 30, d.weather.seconds);
         o.weather.sound = normSound(w.sound);
         o.weather.mode = normMode(w.mode, d.weather.mode);
         o.weather.volume = clamp(w.volume, 0, 100, d.weather.volume);
         o.weather.provider = byId(WEATHER_PROVIDERS, w.provider) ? w.provider : d.weather.provider;
-        o.weather.when = byId(WEATHER_WHEN, w.when) ? w.when : d.weather.when;
+        o.weather.layout = WX_LAYOUTS.indexOf(w.layout) >= 0 ? w.layout : d.weather.layout;
+        var wsh = w.show || {};
+        o.weather.show = { now: wsh.now !== false, tomorrow: wsh.tomorrow !== false, hours: wsh.hours !== false, days: wsh.days !== false };
         var wp = w.proactive || {}, dwp = d.weather.proactive;
         o.weather.proactive = {
             enabled: !(wp.enabled === false),
@@ -978,6 +1036,7 @@ module.exports = function (ctx) {
         o.news.sound = normSound(n.sound);
         o.news.mode = normMode(n.mode, d.news.mode);
         o.news.volume = clamp(n.volume, 0, 100, d.news.volume);
+        o.news.textSize = n.textSize === 'large' ? 'large' : 'normal';
         return o;
     }
     function publicCfg() {
@@ -992,10 +1051,12 @@ module.exports = function (ctx) {
         o.civAreas = CIV_AREAS;
         o.weatherProviders = WEATHER_PROVIDERS;
         o.weatherWhen = WEATHER_WHEN;
+        o.maxWeather = MAX_WEATHER;
         o.feeds = FEEDS;
         o.modes = allowedModes.slice(0);
-        o.sounds = allowedSounds || [];   // for the Sound selects in the panel
+        o.sounds = allowedSounds ? Object.keys(allowedSounds) : [];   // for the Sound selects in the panel
         o.goalLayouts = GOAL_LAYOUTS.slice(0);
+        o.weatherLayouts = WX_LAYOUTS.slice(0);
         o.scene = hasScene;               // the panel hides the layout card on an old hub
         return o;
     }
@@ -1020,7 +1081,7 @@ module.exports = function (ctx) {
                 key: 'club:' + cl.id, kind: 'club', provider: c.football.provider, sport: 'soccer',
                 league: cl.league, comps: cl.comps, teamId: cl.id, name: cl.name,
                 alerts: cl.alerts || c.football.alerts, goalSeconds: c.football.goalSeconds,
-                otherSeconds: c.football.otherSeconds, sound: c.football.sound,
+                sound: c.football.sound,
                 mode: c.football.mode, lang: c.lang, volume: c.football.volume,
                 alertDelay: c.football.alertDelay, goalLayout: c.football.goalLayout,
                 logo: logoFor('club', c.football.provider, 'soccer', cl.id)
@@ -1133,7 +1194,7 @@ module.exports = function (ctx) {
         nextWarned[g.id] = true;
         persistNextWarned();
         var msg = g.home + ' \u00D7 ' + g.away + ' \u00B7 ' + g.line;
-        banner(TITLE_PRE, msg, 'info', E.whistle, w.otherSeconds,
+        banner(TITLE_PRE, msg, 'info', E.whistle, w.goalSeconds,
             { category: 'reminder', sound: w.sound || '', group: false, mode: w.mode, image: w.logo || '', volume: w.volume });
         addLog('sport', 'next', msg);
     }
@@ -1239,7 +1300,7 @@ module.exports = function (ctx) {
         // already advanced above, so anything not announced here would be lost for good.
         for (i = 0; i < goals.length; i++) {
             ev = goals[i];
-            if (ev.teamId === w.teamId ? w.alerts.goal : w.alerts.against) { announceEvent(ev, w, m); }
+            if (w.alerts.goal) { announceEvent(ev, w, m); }
         }
         if (!goals.length && us.score > prev.our && w.alerts.goal && once('st|' + m.id + '|goal')) {
             // The scoreboard changed before the event details arrived: reuse a goal with a scorer
@@ -1249,7 +1310,7 @@ module.exports = function (ctx) {
                 if (m.events[si].kind === 'goal' && m.events[si].player) { sg = m.events[si]; break; }
             }
             announce('goal', w, m, sg ? { player: sg.player, minute: sg.minute } : {});
-        } else if (!goals.length && them.score > prev.opp && w.alerts.against && once('st|' + m.id + '|against')) {
+        } else if (!goals.length && them.score > prev.opp && w.alerts.goal && once('st|' + m.id + '|against')) {
             var so = null, sj;
             for (sj = 0; sj < m.events.length; sj++) {
                 if (m.events[sj].kind === 'goal' && m.events[sj].player) { so = m.events[sj]; break; }
@@ -1395,6 +1456,7 @@ module.exports = function (ctx) {
     }
     function pollSport() {
         var c = cfg(), ws = buildWatches(c);
+        status.sport.source = c.football.provider === 'apifootball' ? 'API-Football' : 'ESPN';
         if (!ws.length) {
             status.sport.at = Date.now(); status.sport.error = ''; status.sport.line = ''; status.sport.state = '';
             addLog('sport', 'idle', 'no club or sport selected');
@@ -1485,25 +1547,90 @@ module.exports = function (ctx) {
             cb(out);
         });
     }
-    // Whole words only ("INEM" is not in "cinemas"); a plural "s" still counts.
-    function wordsOf(s) {
-        return ' ' + String(s || '').toLowerCase().replace(/[^0-9a-z\u00DF-\u00F6\u00F8-\u024F]+/g, ' ').trim() + ' ';
+    // ---- fires (fogos.pt) and Alerta Portugal occurrences, filtered by district and municipality ----------------------------------
+    // Lower case without accents, so "Set\u00FAbal" matches "Setubal" and "Caldas Da Rainha" matches "Caldas da Rainha".
+    function fold(s) {
+        var from = '\u00E0\u00E1\u00E2\u00E3\u00E4\u00E7\u00E8\u00E9\u00EA\u00EB\u00EC\u00ED\u00EE\u00EF\u00F2\u00F3\u00F4\u00F5\u00F6\u00F9\u00FA\u00FB\u00FC', to = 'aaaaaceeeeiiiiooooouuuu';
+        return String(s || '').toLowerCase().replace(/[\u00E0-\u00FC]/g, function (ch) {
+            var i = from.indexOf(ch);
+            return i >= 0 ? to.charAt(i) : ch;
+        }).replace(/[^a-z0-9]+/g, ' ').trim();
     }
-    function hasWords(text, wanted) {
-        var all = wordsOf(text), w = wordsOf(wanted);
-        if (w.trim() === '') { return false; }
-        return all.indexOf(w) >= 0 || all.indexOf(w.slice(0, -1) + 's ') >= 0;
+    function civDistrictName(c) {
+        var a = byId(CIV_AREAS, c.civ.district);
+        return a ? a.name : '';
     }
-    // Published at most an hour ago. Without a readable date nothing is treated as recent.
-    function isRecent(date) {
-        var at = Date.parse(String(date || ''));
-        return at > 0 && Date.now() - at <= STALE_MS;
+    // Small cache so that a short interval or repeated manual checks do not hit the public sites every time.
+    var civCache = {};
+    function civCached(key, ttl, manual, load, cb) {
+        var hit = civCache[key];
+        if (hit && !manual && Date.now() - hit.at < ttl) { return cb(null, hit.data); }
+        load(function (err, data) {
+            if (!err) { civCache[key] = { at: Date.now(), data: data }; }
+            cb(err, data);
+        });
     }
-    // IPMA: while in force. ANEPC: one hour from the first sight. Headlines: one hour from publication.
+    function fireAlerts(c, manual, cb) {
+        if (!c.civ.fires) { return cb([]); }
+        civCached('fogos', 240000, manual, function (done) {
+            getJson('api.fogos.pt', '/v2/incidents/active?all=1', { 'User-Agent': 'Mozilla/5.0 (compatible; vetro-tv-alerts)' }, done);
+        }, function (err, json) {
+            if (err) { addLog('civ', 'error', 'Fogos.pt: ' + err); return cb([], true); }
+            var list = (json && json.data) || [], out = [], i, f, dist = fold(civDistrictName(c)), conc = fold(c.civ.concelho), where;
+            for (i = 0; i < list.length && out.length < 6; i++) {
+                f = list[i] || {};
+                if (f.isFire === false || f.active === false) { continue; }
+                if (fold(f.district) !== dist) { continue; }
+                if (conc && fold(f.concelho) !== conc) { continue; }
+                where = clean([f.localidade, f.concelho].filter(function (x) { return !!x; }).join(', '), 90);
+                out.push({
+                    id: '', source: 'Fogos.pt', area: '', type: String(f.id || ''),
+                    level: 'warn', title: clean('Inc\u00EAndio \u00B7 ' + String(f.natureza || '') + ' \u00B7 ' + where, 140),
+                    message: clean(String(f.status || ''), 40) + (f.hour ? ' \u00B7 ' + f.hour : ''),
+                    startsAt: '', endsAt: '', url: 'https://fogos.pt/'
+                });
+            }
+            cb(out);
+        });
+    }
+    // Only occurrences that matter: routine services (assistance, road cleaning...) are left out.
+    var AP_RELEVANT = /inc[e\u00EA]ndio|inunda|cheia|movimento de massa|deslizamento|derrocada|desabamento|colapso|explos|fuga de g|situa..o cr.tica|acidente grave|queda de|ardeu|fogo/i;
+    function apAlerts(c, manual, cb) {
+        if (!c.civ.alertapt) { return cb([]); }
+        var slug = fold(civDistrictName(c)).replace(/ /g, '-'), conc = fold(c.civ.concelho);
+        if (!slug) { return cb([]); }
+        civCached('ap|' + slug, 480000, manual, function (done) {
+            getRaw('alertaportugal.pt', '/distrito/' + slug + '/', { 'User-Agent': 'Mozilla/5.0 (compatible; vetro-tv-alerts)' }, false, done);
+        }, function (err, html) {
+            if (err) { addLog('civ', 'error', 'Alerta Portugal: ' + err); return cb([], true); }
+            var re = /<span cla[s]s=\x22font-semibold leading-snug\x22>([^<]+)<\/span><span cla[s]s=\x22[^\x22]*\x22>([^<]+)<\/span><\/span><span cla[s]s=\x22[^\x22]*\x22>([^<]+)<\/span>/g;
+            var out = [], m, title, place, parts, hit, j, seen = {};
+            while ((m = re.exec(String(html || ''))) !== null && out.length < 6) {
+                title = clean(decodeEnt(m[1]), 110);
+                place = clean(decodeEnt(m[3]), 110);
+                if (!AP_RELEVANT.test(title) || seen[title + place]) { continue; }
+                seen[title + place] = true;
+                if (conc) {
+                    hit = false;
+                    parts = place.split(',');
+                    // The place reads "parish, municipality, district": only the municipality counts ("Leiria" is also every district name).
+                    j = parts.length >= 2 ? parts.length - 2 : 0;
+                    hit = fold(parts[j]) === conc;
+                    if (!hit) { continue; }
+                }
+                out.push({
+                    id: '', source: 'Alerta Portugal', area: '', type: place,
+                    level: 'warn', title: title, message: clean(decodeEnt(m[2]), 30) + ' \u00B7 ' + place,
+                    startsAt: '', endsAt: '', url: 'https://alertaportugal.pt/distrito/' + slug + '/'
+                });
+            }
+            cb(out);
+        });
+    }
+    // IPMA: while in force. ANEPC and the other sources: one hour from the first sight.
     function civCurrent(a) {
         var end;
         if (a.source === 'IPMA') { end = Date.parse(a.endsAt || ''); return !end || end > Date.now(); }
-        if (a.rss) { return isRecent(a.startsAt); }
         return !civSeen[a.id] || Date.now() - civSeen[a.id] <= STALE_MS;
     }
     function loadCivSeen() {
@@ -1543,69 +1670,93 @@ module.exports = function (ctx) {
             }
         });
     }
-    function civNewsAlerts(c, cb) {
-        if (!c.civ.news) { return cb([]); }
-        getUrl('https://www.noticiasaominuto.com/rss/ultima-hora', {}, false, function (err, xml) {
-            if (err) { addLog('civ', 'error', 'RSS: ' + err); return cb([], true); }
-            var items = rssItems(xml, 30), words = c.civ.keywords.split(','), out = [], i, j, title, hit;
-            for (i = 0; i < items.length && out.length < 6; i++) {
-                title = String(items[i].title || '');
-                if (!isRecent(items[i].date)) { continue; }
-                hit = false;
-                for (j = 0; j < words.length; j++) {
-                    if (hasWords(title, words[j])) { hit = true; }
-                }
-                if (!hit) { continue; }
-                out.push({
-                    id: '', source: 'Not\u00EDcias ao Minuto', area: '', type: 'Ultima hora',
-                    level: 'warn', title: clean(title, 300), message: '', rss: true,
-                    startsAt: String(items[i].date || ''), endsAt: '', url: String(items[i].key || '')
-                });
-            }
-            cb(out);
-        });
-    }
-    // ANEPC gives only the date of the notice and the headlines their publication date. IPMA gives only the period in force: nothing.
+    // ANEPC gives only the date of the notice; IPMA gives only the period in force: nothing.
     function civStamp(a) {
         var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(a.startsAt || ''));
-        if (a.rss) { return Date.parse(a.startsAt || '') || 0; }
         return a.source === 'ANEPC' && m ? m[3] + '-' + m[2] + '-' + m[1] : 0;
     }
-    function civAnnounce(a, c, test) {
+    function civAnnounce(a, c, test, opts) {
+        opts = opts || {};
         var lv = a.level, icon = (lv === 'red') ? E.no : E.warn;
         var level = (lv === 'red') ? 'alert' : (lv === 'orange' ? 'warn' : 'info');
         var mode = (lv === 'yellow') ? 'banner' : c.civ.mode;
         var snd = (lv === 'yellow') ? '' : (c.civ.sound || '');
-        var title, msg, tail;
-        if (a.rss) {
-            // A headline is news, not a warning: the title is only the source and the whole headline
-            // goes in the message, followed by the type. banner() caps them at 40 and 200 chars.
-            title = a.source;
-            tail = a.type ? ' \u00B7 ' + a.type : '';
-            msg = cutWord(a.title, 200 - tail.length) + tail;
-        } else {
-            // The title is only the source (it is cut at 40 characters, so a long warning title was cut in the middle);
-            // the headline goes first in the message, followed by the detail and the end time, cut at a word.
-            title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source);
-            tail = ((a.message || a.type) ? ' \u00B7 ' + (a.message || a.type) : '') + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
-            msg = cutWord(a.title, 200 - tail.length) + tail;
+        var title, msg, tail, hold;
+        // The title is only the source (it is cut at 40 characters, so a long warning title was cut in the middle);
+        // the headline goes first in the message, followed by the detail and the end time, cut at a word.
+        title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source);
+        tail = ((a.message || a.type) ? ' \u00B7 ' + (a.message || a.type) : '') + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
+        msg = cutWord(a.title, 200 - tail.length) + tail;
+        // Like the weather: a square widget in the corner (the text banner stays as the fallback), unless the user
+        // chose the Samsung banner or full screen on purpose. A test can force the scene (opts.scene) and set its
+        // hold and replace key (opts.hold, opts.key) so several test scenes do not replace one another.
+        hold = (typeof opts.hold === 'number' && opts.hold % 1 === 0 && opts.hold >= 3 && opts.hold <= 300) ? opts.hold : (c.civ.seconds > 0 ? c.civ.seconds : 10);
+        var seq = null, sc;
+        if (hasScene && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
+            sc = civscene.build({
+                level: lv === 'warn' ? 'warn' : lv, head: (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source),
+                title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
+            }, { hold: hold, key: String(opts.key || a.source || '') });
+            if (sc.ok) { seq = sc; } else { addLog('civ', 'scene', 'scene not sent: ' + sc.error); }
         }
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,
-            { category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow' || a.rss) ? '' : 'high', volume: c.civ.volume, ttl: 3600,
+            { scene: seq ? { ok: true, body: seq.body } : null, ttl: seq ? seq.body.ttl : 3600, category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow') ? '' : 'high', volume: c.civ.volume,
               sourceTime: test ? 0 : civStamp(a) });
         addLog('civ', lv, title + ' - ' + msg);
+    }
+    // The Test button sends four made-up notices in a row, one every CIV_TEST_GAP ms, so the user
+    // sees each look in turn: yellow (info, discreet, no sound), orange (warn), red (alert) and a
+    // fire occurrence (the module's Fogos.pt shape). Each scene carries its own replace key, so a
+    // later scene never replaces an earlier one, and a fixed hold makes each one visible before the
+    // next. The timers are tracked and cancelled on stop().
+    var CIV_TEST_GAP = 8000, CIV_TEST_HOLD = 8, civTestTimers = [];
+    function clearCivTest() {
+        while (civTestTimers.length) { clearTimeout(civTestTimers.pop()); }
+    }
+    function civTest(c) {
+        clearCivTest();
+        var pt = c.lang === 'pt';
+        var seq = [
+            { level: 'yellow', source: 'IPMA', key: 'test-yellow', type: pt ? 'Aviso de teste' : 'Test warning',
+              title: pt ? 'Vento forte' : 'Strong wind', message: pt ? 'Concelho de Teste \u00B7 apenas um ensaio.' : 'Test municipality \u00B7 test only.' },
+            { level: 'orange', source: 'IPMA', key: 'test-orange', type: pt ? 'Aviso de teste' : 'Test warning',
+              title: pt ? 'Chuva intensa' : 'Heavy rain', message: pt ? 'Vila Fict\u00EDcia \u00B7 apenas um ensaio.' : 'Fictional village \u00B7 test only.' },
+            { level: 'red', source: 'IPMA', key: 'test-red', type: pt ? 'Aviso de teste' : 'Test warning',
+              title: pt ? 'Agita\u00E7\u00E3o mar\u00EDtima' : 'High waves', message: pt ? 'Praia de Ensaio \u00B7 apenas um teste.' : 'Test beach \u00B7 test only.' },
+            { level: 'warn', source: 'Fogos.pt', key: 'test-fire', type: pt ? 'Ocorr\u00EAncia' : 'Occurrence',
+              title: pt ? 'Inc\u00EAndio \u00B7 Monte Fict\u00EDcio' : 'Fire \u00B7 Fictional hill', message: pt ? 'Concelho de Teste \u00B7 em resolu\u00E7\u00E3o.' : 'Test municipality \u00B7 in progress.' }
+        ];
+        var i;
+        for (i = 0; i < seq.length; i++) {
+            (function (a, gap) {
+                var t = setTimeout(function () {
+                    var k = civTestTimers.indexOf(t);
+                    if (k >= 0) { civTestTimers.splice(k, 1); }
+                    if (stopped) { return; }
+                    civAnnounce(a, c, true, { key: a.key, hold: CIV_TEST_HOLD, scene: true });
+                }, gap);
+                civTestTimers.push(t);
+            })(seq[i], i * CIV_TEST_GAP);
+        }
+        addLog('test', 'civ', pt ? 'Sequ\u00EAncia de teste (4 avisos)' : 'Test sequence (4 warnings)');
     }
     function pollCiv(manual) {
         var c = cfg();
         status.civ.at = Date.now();
         status.civ.error = '';
+        var civSrcs = ['IPMA'];
+        if (c.civ.anepc) { civSrcs.push('ANEPC'); }
+        if (c.civ.fires) { civSrcs.push('Fogos.pt'); }
+        if (c.civ.alertapt) { civSrcs.push('Alerta Portugal'); }
+        status.civ.source = civSrcs.join(' + ');
         // A manual test must still show something when the module is switched off.
         if (!c.civ.enabled && !manual) { status.civ.line = ''; status.civ.state = ''; return schedule('civ', 300000); }
         ipmaAlerts(c, function (ipma, ipmaFailed) {
             anepcAlerts(c, function (anepc, anepcFailed) {
-                civNewsAlerts(c, function (news, newsFailed) {
-                    var all = ipma.concat(anepc).concat(news), i, a, order = { red: 0, warn: 1, orange: 1, yellow: 2 };
+                fireAlerts(c, manual, function (fires, firesFailed) {
+                    apAlerts(c, manual, function (aps, apFailed) {
+                        var all = ipma.concat(anepc).concat(fires).concat(aps), i, a, order = { red: 0, warn: 1, orange: 1, yellow: 2 };
                     for (i = 0; i < all.length; i++) {
                         a = all[i];
                         a.id = civKey(a);
@@ -1621,29 +1772,20 @@ module.exports = function (ctx) {
                         if (!c.civ.levels[a.level] && a.level !== 'warn') { continue; }
                         if (!civSeen[a.id]) {
                             civSeen[a.id] = Date.now();
-                            src = a.rss ? 'RSS' : a.source;
+                            src = a.source;
                             // The first successful read of a source is only a baseline.
                             if (civBase[src] && !civQuiet) { civAnnounce(a, c, manual); sent++; }
                         }
                     }
                     if (!ipmaFailed) { civBase.IPMA = true; }
                     if (c.civ.anepc && !anepcFailed) { civBase.ANEPC = true; }
-                    if (c.civ.news && !newsFailed) { civBase.RSS = true; }
+                    if (c.civ.fires && !firesFailed) { civBase['Fogos.pt'] = true; }
+                    if (c.civ.alertapt && !apFailed) { civBase['Alerta Portugal'] = true; }
                     civQuiet = false;
                     persistCivSeen();
-                    if (manual) {
-                        // The Test button always sends a made-up notice, never a real one.
-                        var sample = {
-                                level: 'orange', source: 'IPMA', type: c.lang === 'pt' ? 'Aviso de teste' : 'Test warning',
-                                title: c.lang === 'pt' ? 'Teste de prote\u00E7\u00E3o civil' : 'Civil protection test',
-                                message: c.lang === 'pt' ? 'Isto \u00E9 apenas um teste.' : 'This is only a test.', endsAt: ''
-                        };
-                        civAnnounce(sample, c, true);
-                        sent++;
-                        addLog('test', 'civ', sample.title);
-                    }
                     addLog('civ', 'poll', civAlerts.length + ' alerts, ' + sent + ' sent');
                     schedule('civ', c.civ.interval * 60000);
+                    });
                 });
             });
         });
@@ -1700,7 +1842,7 @@ module.exports = function (ctx) {
             '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
             '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code' +
             '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m' +
-            '&timezone=auto&forecast_days=2';
+            '&timezone=auto&forecast_days=5';
         getJson('api.open-meteo.com', q, {}, function (err, d) {
             if (err) { return cb(String(err)); }
             var cur = d.current || {}, daily = d.daily || {}, t = TXT[lang];
@@ -1744,7 +1886,7 @@ module.exports = function (ctx) {
     }
     // Proactive warnings from the hourly forecast: rain/wind/heat/storm before they start.
     // Only Open-Meteo provides hourly data; IPMA's public daily feed does not.
-    function checkProactive(raw, place, c, w, manual, skip) {
+    function checkProactive(raw, placeKey, c, w, manual, skip) {
         var p = w.proactive;
         if (!p || !p.enabled || !raw || !raw.hourly) { return; }
         // Advance warnings obey the same "when to notify" window as the regular weather banner.
@@ -1781,7 +1923,7 @@ module.exports = function (ctx) {
             }
         }
         for (i = 0; i < order.length; i++) {
-            var a = order[i], key = w.place + '|' + a.kind + '|' + (a.slot || new Date(a.at).toISOString().slice(0, 13));
+            var a = order[i], key = placeKey + '|' + a.kind + '|' + (a.slot || new Date(a.at).toISOString().slice(0, 13));
             if (weatherWarned[key]) { continue; }
             weatherWarned[key] = true;
             persistWeatherWarned();
@@ -1790,34 +1932,75 @@ module.exports = function (ctx) {
             addLog('weather', 'ahead', a.msg);
         }
     }
+    var wxForce = '';
+    var wxBlockTimers = [];
+    function clearWxBlocks() { while (wxBlockTimers.length) { clearTimeout(wxBlockTimers.pop()); } }
     function pollWeather(manual) {
-        var c = cfg(), w = c.weather, place = byId(allPlaces(c), w.place) || PLACES[0];
-        var hour = new Date(Date.now()).getHours(), tomorrow = (w.when === 'night');
-        // " morning": only up to 10h, today's forecast. "night": only after 18h, tomorrow's forecast.
-        var skip = !manual && ((w.when === 'morning' && hour >= 10) || (w.when === 'night' && hour < 18));
-        function done(err, wx, raw) {
-            status.weather.at = Date.now();
-            if (err) {
-                status.weather.error = String(err); addLog('weather', 'error', String(err));
-                return schedule('weather', 300000);
-            }
-            status.weather.error = ''; status.weather.line = wx.line; status.weather.state = wx.state;
-            weatherAt = Date.now();
-            checkProactive(raw, place, c, w, manual, skip);
-            if (skip) { addLog('weather', 'skip', w.when + ': ' + wx.line); }
-            else {
-                // NC limits the title to 40 characters: drop the region a custom place carries in
-                // its name, keep the full name in the message line.
-                var short = place.name.replace(/\s*\([^)]*\)$/, '');
-                banner(wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short, wx.line,
-                    (wx.rain >= 60 ? 'warn' : 'info'), wx.icon, w.seconds,
-                    { category: 'weather', sound: w.sound || '', mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at });
-                addLog('weather', 'weather', wx.line);
-            }
-            schedule('weather', w.interval * 60000);
+        var c = cfg(), w = c.weather;
+        var layout = wxForce || w.layout;
+        wxForce = '';
+        status.weather.source = w.provider === 'ipma' ? 'IPMA' : 'Open-Meteo';
+        status.weather.at = Date.now();
+        clearWxBlocks();
+        var places = (w.places || []).slice(0, MAX_WEATHER), idx = 0, sawLine = false;
+        function next() {
+            idx++;
+            if (idx >= places.length) { schedule('weather', w.interval * 60000); }
+            else { pollOne(places[idx], idx); }
         }
-        if (w.provider === 'ipma') { ipmaWeather(place, tomorrow, c.lang, done); }
-        else { openMeteoWeather(place, tomorrow, c.lang, done); }
+        function pollOne(slot, slotIdx) {
+            if (!slot || !slot.id) { return next(); }
+            var place = resolvePlace(slot.id, customPlaces(c));
+            if (!place) { return next(); }
+            var nowD = new Date(Date.now()), hour = nowD.getHours(), mins = hour * 60 + nowD.getMinutes();
+            var when = slot.when || 'always';
+            var tomorrow = (when === 'night') || (when === 'both' && hour >= 12);
+            // " morning": only up to 10h, today's forecast. "night": only after 18h, tomorrow's forecast.
+            var skip = !manual && ((when === 'morning' && hour >= 10) || (when === 'night' && hour < 18) ||
+                (when === 'both' && mins > 570 && mins < 1200));   // 'both': until 9:30 and from 20:00
+            function done(err, wx, raw) {
+                if (err) {
+                    status.weather.error = String(err); addLog('weather', 'error', String(err));
+                    return schedule('weather', 300000);
+                }
+                status.weather.error = '';
+                if (!sawLine) { status.weather.line = wx.line; status.weather.state = wx.state; sawLine = true; }
+                weatherAt = Date.now();
+                checkProactive(raw, slot.id, c, w, manual, skip);
+                if (skip) { addLog('weather', 'skip', when + ': ' + wx.line); }
+                else {
+                    // NC limits the title to 40 characters: drop the region a custom place carries in
+                    // its name, keep the full name in the message line.
+                    var short = place.name.replace(/\s*\([^)]*\)$/, '');
+                    // The widget is the square (a sequence of scenes, one block at a time) or a whole bar (one scene, horizontal or vertical):
+                    // extra data on the same notification. The text banner stays the fallback for an old hub or a refused scene.
+                    var seq = null, k, hdr = wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short;
+                    if (hasScene && layout !== 'text') {
+                        seq = wxscene.build(w.provider === 'ipma' ? wxscene.viewIpma(raw && raw.data, short, c.lang, wx.state) :
+                            wxscene.viewOpenMeteo(raw, short, c.lang, wx.state),
+                            { layout: layout, show: w.show, hold: w.seconds > 0 ? w.seconds : (layout === 'square' ? 8 : 20), key: slot.id });
+                        if (!seq.ok) { addLog('weather', 'scene', 'scene not sent: ' + seq.error); seq = null; }
+                    }
+                    // The blocks of the square go out one by one, each when the previous one is ending (two lanes take turns).
+                    // Only the first block carries the sound and the text fallback; the others are scenes only.
+                    var sendBlock = function (n) {
+                        banner(hdr, wx.line, (wx.rain >= 60 ? 'warn' : 'info'), wx.icon, w.seconds,
+                            { category: 'weather', sound: n ? '' : (w.sound || ''), mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at,
+                                scene: seq ? { ok: true, body: seq.list[n].body } : null, ttl: seq ? seq.list[n].body.ttl : 0, sceneOnly: n > 0 });
+                    };
+                    for (k = 0; k < (seq ? seq.count : 1); k++) {
+                        if (!k) { sendBlock(0); }
+                        else { wxBlockTimers.push(setTimeout(sendBlock.bind(null, k), Math.round(k * seq.step * 1000))); }
+                    }
+                    addLog('weather', 'weather', wx.line);
+                }
+                next();
+            }
+            if (w.provider === 'ipma') { ipmaWeather(place, tomorrow, c.lang, done); }
+            else { openMeteoWeather(place, tomorrow, c.lang, done); }
+        }
+        if (!places.length) { return schedule('weather', w.interval * 60000); }
+        pollOne(places[0], 0);
     }
 
     // ---- scheduler -----------------------------------------------------------------------------------------------------------
@@ -1837,8 +2020,9 @@ module.exports = function (ctx) {
         if (!manual && (name === 'civ' ? !cfg().civ.enabled : !cfg().modules[name])) { status[name].next = 0; return; }
         // One poll at a time per module: "Check now" plus the timer used to run two requests and
         // two banners for the same goal.
-        if (busy[name]) { return; }
-        busy[name] = true;
+        // A poll stuck for over 90 s (a request that never answered) must not block the module for ever.
+        if (busy[name] && Date.now() - (busyAt[name] || 0) < 90000) { return; }
+        busy[name] = true; busyAt[name] = Date.now();
         clearTimeout(timers[name]);
         try {
             if (name === 'sport') { pollSport(); }
@@ -1920,7 +2104,7 @@ module.exports = function (ctx) {
     return {
         start: function () {
             running = true; stopped = false;
-            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss();
+            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss(); clearWxBlocks(); clearCivTest();
             busy = { sport: false, weather: false, news: false, civ: false };
             loadHistory();
             loadCivSeen();
@@ -1937,7 +2121,7 @@ module.exports = function (ctx) {
         stop: function () {
             running = false; stopped = true;
             // Nothing queued before shutdown may be delivered later.
-            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss();
+            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss(); clearWxBlocks(); clearCivTest();
             clearInterval(soundTimer); soundTimer = null;
             clearTimeout(bannerTimer); bannerTimer = null;
             Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
@@ -2110,7 +2294,7 @@ module.exports = function (ctx) {
                         ['weather', 'proactive', 'windKmh'], ['weather', 'proactive', 'heatC'], ['weather', 'proactive', 'stormCode'],
                         ['news', 'interval'], ['news', 'seconds'], ['news', 'count'], ['news', 'volume'],
                         ['civ', 'interval'], ['civ', 'seconds'], ['civ', 'volume'],
-                        ['football', 'goalSeconds'], ['football', 'otherSeconds'], ['football', 'alertDelay'], ['football', 'volume']
+                        ['football', 'goalSeconds'], ['football', 'alertDelay'], ['football', 'volume']
                     ];
                     for (var np = 0; np < numeric.length; np++) {
                         var node = b, ni;
@@ -2142,7 +2326,6 @@ module.exports = function (ctx) {
                         Object.keys(c.football.alerts).forEach(function (k) { if (typeof f.alerts[k] === 'boolean') { c.football.alerts[k] = f.alerts[k]; } });
                     }
                     if (f.goalSeconds !== undefined) { c.football.goalSeconds = clamp(f.goalSeconds, 0, 60, c.football.goalSeconds); }
-                    if (f.otherSeconds !== undefined) { c.football.otherSeconds = clamp(f.otherSeconds, 0, 30, c.football.otherSeconds); }
                     if (f.alertDelay !== undefined) { c.football.alertDelay = clamp(f.alertDelay, 0, 120, c.football.alertDelay); }
                     if (f.goalLayout !== undefined) {
                         if (GOAL_LAYOUTS.indexOf(f.goalLayout) < 0) { return sendJson(res, 400, { error: 'unknown goal layout' }); }
@@ -2158,7 +2341,17 @@ module.exports = function (ctx) {
                         }
                     }
 
-                    if (we.custom !== undefined) {
+                    if (we.places !== undefined) {
+                        if (!Array.isArray(we.places)) { return sendJson(res, 400, { error: 'places must be a list' }); }
+                        if (we.places.length > MAX_WEATHER) { return sendJson(res, 400, { error: 'too many places' }); }
+                        var npl = [], nseen = {}, ni2, nslot;
+                        for (ni2 = 0; ni2 < we.places.length; ni2++) {
+                            nslot = normWeatherSlot(we.places[ni2], we.places, 'always');
+                            if (!nslot) { return sendJson(res, 400, { error: 'unknown place' }); }
+                            if (!nseen[nslot.id]) { nseen[nslot.id] = true; npl.push(nslot); }
+                        }
+                        c.weather.places = npl;
+                    } else if (we.custom !== undefined) {
                         if (!Array.isArray(we.custom)) { return sendJson(res, 400, { error: 'custom must be a list' }); }
                         if (we.custom.length > MAX_PLACES) { return sendJson(res, 400, { error: 'too many places' }); }
                         var cpl = [], cseen = {}, cj, cn;
@@ -2167,11 +2360,11 @@ module.exports = function (ctx) {
                             if (!cn) { return sendJson(res, 400, { error: 'bad place' }); }
                             if (!cseen[cn.id]) { cseen[cn.id] = true; cpl.push(cn); }
                         }
-                        c.weather.custom = cpl;
-                        // The place that was removed cannot stay selected.
-                        if (c.weather.place && c.weather.place.charAt(0) === 'c' && !byId(cpl, c.weather.place)) {
-                            c.weather.place = DEFAULTS.weather.place;
-                        }
+                        // Rebuild the slots from the new custom list plus the kept selected place.
+                        var slot1 = c.weather.places[0] ? c.weather.places[0].id : DEFAULTS.weather.places[0].id;
+                        var defWhen2 = c.weather.places[0] ? c.weather.places[0].when : 'always';
+                        if (slot1.charAt(0) === 'c' && !byId(cpl, slot1)) { slot1 = DEFAULTS.weather.places[0].id; }
+                        c.weather.places = buildPlaces(slot1, cpl, defWhen2);
                     }
                     if (typeof cv.enabled === 'boolean') { c.civ.enabled = cv.enabled; }
                     if (cv.district !== undefined) {
@@ -2184,8 +2377,9 @@ module.exports = function (ctx) {
                         });
                     }
                     if (typeof cv.anepc === 'boolean') { c.civ.anepc = cv.anepc; }
-                    if (typeof cv.news === 'boolean') { c.civ.news = cv.news; }
-                    if (cv.keywords !== undefined) { c.civ.keywords = clean(cv.keywords, 220); }
+                    if (typeof cv.fires === 'boolean') { c.civ.fires = cv.fires; }
+                    if (typeof cv.alertapt === 'boolean') { c.civ.alertapt = cv.alertapt; }
+                    if (cv.concelho !== undefined) { c.civ.concelho = clean(cv.concelho, 60); }
                     if (cv.interval !== undefined) { c.civ.interval = clamp(cv.interval, 5, 240, c.civ.interval); }
                     if (cv.seconds !== undefined) { c.civ.seconds = clamp(cv.seconds, 0, 60, c.civ.seconds); }
                     if (cv.sound !== undefined) { c.civ.sound = normSound(cv.sound); }
@@ -2204,9 +2398,11 @@ module.exports = function (ctx) {
                         c.sim.clubs = scl;
                     }
 
-                    if (we.place !== undefined) {
-                        if (!byId(allPlaces(c), we.place)) { return sendJson(res, 400, { error: 'unknown place' }); }
-                        c.weather.place = we.place;
+                    if (we.place !== undefined && we.places === undefined) {
+                        var cust2 = customPlaces(c);
+                        if (!byId(PLACES, we.place) && !byId(cust2, we.place)) { return sendJson(res, 400, { error: 'unknown place' }); }
+                        var defWhen3 = c.weather.places[0] ? c.weather.places[0].when : 'always';
+                        c.weather.places = buildPlaces(we.place, cust2, defWhen3);
                     }
                     if (we.interval !== undefined) { c.weather.interval = clamp(we.interval, 5, 240, c.weather.interval); }
                     if (we.seconds !== undefined) { c.weather.seconds = clamp(we.seconds, 0, 30, c.weather.seconds); }
@@ -2219,7 +2415,14 @@ module.exports = function (ctx) {
                     }
                     if (we.when !== undefined) {
                         if (!byId(WEATHER_WHEN, we.when)) { return sendJson(res, 400, { error: 'unknown weather schedule' }); }
-                        c.weather.when = we.when;
+                        for (var wj = 0; wj < c.weather.places.length; wj++) { c.weather.places[wj].when = we.when; }
+                    }
+                    if (we.layout !== undefined) {
+                        if (WX_LAYOUTS.indexOf(we.layout) < 0) { return sendJson(res, 400, { error: 'unknown weather layout' }); }
+                        c.weather.layout = we.layout;
+                    }
+                    if (we.show && typeof we.show === 'object') {
+                        Object.keys(c.weather.show).forEach(function (k) { if (typeof we.show[k] === 'boolean') { c.weather.show[k] = we.show[k]; } });
                     }
                     if (we.proactive && typeof we.proactive === 'object') {
                         var wpa = we.proactive;
@@ -2251,6 +2454,10 @@ module.exports = function (ctx) {
                     if (ne.sound !== undefined) { c.news.sound = normSound(ne.sound); }
                     if (ne.mode !== undefined) { c.news.mode = normMode(ne.mode, c.news.mode); }
                     if (ne.volume !== undefined) { c.news.volume = clamp(ne.volume, 0, 100, c.news.volume); }
+                    if (ne.textSize !== undefined) {
+                        if (ne.textSize !== 'normal' && ne.textSize !== 'large') { return sendJson(res, 400, { error: 'unknown text size' }); }
+                        c.news.textSize = ne.textSize;
+                    }
 
                     if (b.apiKey !== undefined) {
                         var key = String(b.apiKey).trim();
@@ -2261,6 +2468,10 @@ module.exports = function (ctx) {
                     store.lang = c.lang; store.modules = c.modules;
                     store.football = c.football;
                     delete store.others;                      // other sports were removed: football only
+                    // Keep the backward-compatible views in sync with the two place slots.
+                    c.weather.place = c.weather.places[0] ? c.weather.places[0].id : DEFAULTS.weather.places[0].id;
+                    c.weather.custom = customPlaces(c);
+                    c.weather.when = c.weather.places[0] ? c.weather.places[0].when : 'always';
                     store.weather = c.weather; store.news = c.news; store.civ = c.civ; store.sim = c.sim;
                     delete store.sport;                       // migrated into football
                     ctx.config.set(store);
@@ -2310,7 +2521,7 @@ module.exports = function (ctx) {
                         var title = TITLE_PRE;
                         var msg = ng ? (ng.home + ' \u00D7 ' + ng.away + ' \u00B7 ' + ng.line) :
                             (t.team + ' \u00D7 ' + t.test + ' \u00B7 ' + t.today + ' 20:30');
-                        banner(title, msg, 'info', E.whistle, c.football.otherSeconds,
+                        banner(title, msg, 'info', E.whistle, c.football.goalSeconds,
                             { category: 'reminder', sound: c.football.sound || '', group: false, mode: c.football.mode,
                               image: logoFor('club', c.football.provider, 'soccer', club ? club.id : ''),
                               volume: c.football.volume });
@@ -2318,11 +2529,14 @@ module.exports = function (ctx) {
                         sendJson(res, 200, { ok: true });
                         return;
                     }
+                    if (kind === 'weather' && WX_LAYOUTS.indexOf(b.layout) > 0) { wxForce = b.layout; }   // test button of one layout
                     if (kind === 'weather' || kind === 'news' || kind === 'civ') {
                         sendJson(res, 200, { ok: true });
-                        if (kind === 'weather') { poll('weather', true); }
-                        else if (kind === 'news') { poll('news', true); }
-                        else { poll('civ', true); }
+                        // The civil test sends only its made-up sequence, at once: it must not read the real
+                        // sources (a Fogos.pt 429 or a real warning would land on top of the test).
+                        if (kind === 'civ') { civTest(c); }
+                        else if (kind === 'weather') { poll('weather', true); }
+                        else { poll('news', true); }
                         return;
                     }
                     // The opponent of the test match is another followed club, so that there are two real crests.
@@ -2332,7 +2546,7 @@ module.exports = function (ctx) {
                         key: 'test', kind: 'club', name: club ? club.name : t.team, teamId: club ? club.id : '0',
                         alerts: club && club.alerts ? club.alerts : c.football.alerts,
                         goalSeconds: c.football.goalSeconds,
-                        otherSeconds: c.football.otherSeconds, sound: c.football.sound,
+                        sound: c.football.sound,
                         mode: c.football.mode, lang: c.lang, volume: c.football.volume,
                         goalLayout: c.football.goalLayout,
                         logo: logoFor('club', c.football.provider, 'soccer', club ? club.id : '')

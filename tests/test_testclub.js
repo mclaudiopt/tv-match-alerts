@@ -117,14 +117,14 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   assert(st.config.football.clubs[1].id === '1929' && st.config.football.clubs[0].alerts.goal === false,
     'the test does not change the followed clubs');
 
-  // 7. A goal against stays as long as a goal for the club; other alerts keep the shorter time.
+  // 7. One duration for every football alert: a goal, a goal against and a card all last the same time.
   offset += 61000; sent = [];
   await post('test', { kind: 'goal', club: '1929' });
   await post('test', { kind: 'against', club: '1929' });
   await post('test', { kind: 'card', club: '1929' });
   for (var n = 0; n < 250 && sent.length < 3; n++) { await wait(20); }   // banners leave at least 1 s apart
-  assert(sent.length === 3 && sent[0].duration === 30 && sent[1].duration === 30 && sent[2].duration === 10,
-    'goal against lasts as long as a goal (' + sent.map(function (x) { return x.duration; }).join(',') + ')');
+  assert(sent.length === 3 && sent[0].duration === 30 && sent[1].duration === 30 && sent[2].duration === 30,
+    'one duration for every football alert (' + sent.map(function (x) { return x.duration; }).join(',') + ')');
 
   shard.stop();
   console.log('\nALL GOOD');

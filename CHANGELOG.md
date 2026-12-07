@@ -2,6 +2,20 @@
 
 Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project kept its version history there).
 
+## Unreleased (2026-12-06, painel de futebol)
+
+- Football: one single "Golo" alert type and one single duration. The "Golo do adversário" switch (`against`) was merged into `goal` and the "Other banners" duration (`otherSeconds`) was dropped; every football alert now uses `goalSeconds`. Old saved configs migrate without error: the previous `goal` value wins and `against`/`otherSeconds` are ignored.
+- Club news removed: the per-club "Notícias do clube" row, its switch and the Google News search per club are gone (`news` is no longer kept on a club).
+- The "Mais alertas" separator in the football matrix is gone: all alerts are shown in one flat list.
+- The football matrix toggles (including the empty N/A columns) are centred and aligned with the club header.
+- System tab: the "Diagnóstico" card (Acompanhados/Fornecedores/Último erro) and the test blocks ("Testes"/"Test all" plus the per-event test buttons) were removed; section-header icons are now vertically centred with their text.
+- English label "Civil protection" (civil tab and module switch) is now "Emergency"; the Portuguese "Proteção Civil" stays.
+- Settings tab: the cards/blocks now span the full available width (no max-width limit).
+
+## 0.6.1 (2026-12-06)
+
+- Added `wxscene.js` and the weather widget: `weather.layout` `square` (default; 340x340 on the right, one block at a time as a queue of corner-lane scenes, all elements sliding in from the right edge and out the same way), `horizontal` (whole bar on top), `vertical` (whole bar on the right) or `text` (the old banner), and `weather.show` (now, tomorrow, hours, days). Open-Meteo is asked for 5 days; icons are drawn with boxes. Needs a hub with `scene`; an old hub or a refused scene gets the text banner.
+
 ## 0.6.0 (2026-12-04)
 
 - Panel: one card per club (main alerts, club news, then "More alerts" and "Competitions" folded) instead of the club matrix; the "On the TV" preview cards are gone; test buttons folded under "Tests"; five main football alerts first, five more folded. The Shard is called **News** (id `match-alerts` unchanged).

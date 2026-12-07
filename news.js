@@ -1,12 +1,13 @@
 'use strict';
-// News module: public RSS feeds plus one Google News search per club with news enabled.
+// News module: public RSS feeds (club news was removed).
 // Plain ES5. The Shard injects the HTTP client, config, status, scheduler and the one notify path.
 module.exports = function (env) {
     var getUrl = env.getUrl, clean = env.clean, cutWord = env.cutWord, stripTags = env.stripTags, byId = env.byId;
-    var FEEDS = env.FEEDS, GN = env.GN, MAX_FEEDS = env.MAX_FEEDS, MAX_CLUBS = env.MAX_CLUBS;
+    var FEEDS = env.FEEDS, MAX_FEEDS = env.MAX_FEEDS;
     var TXT = env.TXT, E = env.E;
     var banner = env.banner, addLog = env.addLog, cfg = env.cfg;
     var status = env.status, schedule = env.schedule, persistHistory = env.persistHistory;
+    var hasScene = env.hasScene, newsscene = env.newsscene;
     var newsSeen = {};             // feed id -> last seen item keys (persisted by the Shard)
     var NEWS_MAX_AGE = 3600000, lineDate = 0;
     // Published at most an hour ago; a headline without a readable date is not recent.
@@ -28,27 +29,14 @@ module.exports = function (env) {
         }
         return out;
     }
-    function googleNewsUrl(name, lang) {
-        var q = encodeURIComponent('"' + name + '"');
-        return GN + q + (lang === 'pt' ? '&hl=pt-PT&gl=PT&ceid=PT:pt-150' : '&hl=en-US&gl=US&ceid=US:en');
-    }
-    // Selected feeds plus one Google News feed per club that has "club news" on.
+    // Selected feeds only: club news was removed (the club headlines are no longer fetched).
     function feedList(c) {
         var out = [], i, f;
         for (i = 0; i < c.news.feeds.length; i++) {
             f = byId(FEEDS, c.news.feeds[i]);
             if (f) { out.push(f); }
         }
-        for (i = 0; i < c.football.clubs.length; i++) {
-            if (c.football.clubs[i].news) {
-                out.push({
-                    id: 'club:' + c.football.clubs[i].id,
-                    name: c.football.clubs[i].name,
-                    url: googleNewsUrl(c.football.clubs[i].name, c.lang)
-                });
-            }
-        }
-        return out.slice(0, MAX_FEEDS + MAX_CLUBS);
+        return out.slice(0, MAX_FEEDS);
     }
 
     var NEWS_MAX_PER_POLL = 4, NEWS_MIN_GAP = 1000;
@@ -61,11 +49,22 @@ module.exports = function (env) {
             function fire() {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
                 var msg = cutWord(item.title, 200);
+                // Like the weather and the civil protection: a corner scene when the hub offers it and
+                // the user did not choose the Samsung banner or the full screen on purpose. The text
+                // banner above stays the fallback for an old hub, a refused scene or a failed build.
+                var sc = null;
+                if (hasScene() && (!c.news.mode || c.news.mode === 'glass' || c.news.mode === 'overlay')) {
+                    sc = newsscene.build({ title: item.title, source: feed.name, date: item.date },
+                        { hold: c.news.seconds > 0 ? c.news.seconds : 10, key: feed.id, lang: c.lang, size: c.news.textSize });
+                    if (!sc.ok) { addLog('news', 'scene', 'scene not sent: ' + sc.error); sc = null; }
+                }
                 banner(feed.name, msg, 'info', E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
-                        // The publication date of the headline; never in a test.
-                        sourceTime: budget.manual || item.test ? 0 : Date.parse(item.date) || 0 });
+                        scene: sc ? { ok: true, body: sc.body } : null,
+                        // The publication date of the headline; never in a test. The scene already
+                        // shows the age ("h\u00E1 X"), so the hub's own clock is not drawn with it.
+                        sourceTime: sc ? 0 : (budget.manual || item.test ? 0 : Date.parse(item.date) || 0) });
                 addLog('news', 'news', item.title);
                 budget.left--; sent++;
                 budget.lastAt = Date.now();
@@ -101,7 +100,7 @@ module.exports = function (env) {
                 if (manual && items[0]) { fresh.push(items[0]); }
                 else { return cb(0); }
             }
-            // One global budget per poll, shared by every feed (and club news). Headlines that do
+            // One global budget per poll, shared by every feed. Headlines that do
             // not fit are NOT marked as seen, so they are announced in the next poll instead of
             // being lost. sendNews spaces them at least one second apart.
             var take = Math.min(fresh.length, c.news.count, budget.left);
@@ -115,6 +114,7 @@ module.exports = function (env) {
         status.news.at = Date.now();
         status.news.error = '';
         status.news.line = ''; status.news.state = ''; lineDate = 0;   // do not keep the previous source on screen
+        status.news.source = list.map(function (f) { return f.name; }).join(', ');
         if (!list.length) { status.news.line = ''; status.news.state = ''; return schedule('news', 300000); }
         var i = 0, sentDone = false, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0, manual: !!manual };
         function step() {

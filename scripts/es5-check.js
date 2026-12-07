@@ -2,7 +2,7 @@
 // Lightweight ES5 gate for the shipped Node code (the TV runs Node 4.4). The published catalog
 // runs a full ES5 parser; this catches accidental ES6+ syntax before pack/install locally.
 var fs = require('fs'), path = require('path');
-var files = ['index.js', 'scenes.js', 'news.js', 'providers/espn.js', 'providers/af.js'];
+var files = ['index.js', 'scenes.js', 'wxscene.js', 'civscene.js', 'newsscene.js', 'news.js', 'providers/espn.js', 'providers/af.js'];
 var root = path.join(__dirname, '..');
 
 function strip(src) {

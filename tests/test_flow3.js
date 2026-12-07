@@ -1,6 +1,6 @@
 'use strict';
 // Mocked end-to-end test for 0.4.0: several clubs (each with its own competitions),
-// several news sources, club news and the migration from the old single-team config.
+// several news sources and the migration from the old single-team config.
 var https = require('https'), http = require('http');
 var sent = [];
 var realNow = Date.now, offset = 0;
@@ -183,20 +183,19 @@ function titles() { return sent.map(function (x) { return x.title + ' | ' + x.me
   assert(sent.length === 1 && /Porto/.test(sent[0].title), 'goal against announced');
   assert(/Evanilson/.test(sent[0].title) && /Evanilson/.test(sent[0].message), 'opponent goal also names the scorer');
 
-  // 6) news: two sources + club news, first read is a baseline
+  // 6) news: two sources, first read is a baseline
   offset += 61000;  // clear the global 4-per-minute window used by the sport tests
   sent = [];
   await post('poll', { module: 'news' }); await wait(300);
   assert(sent.length === 0, 'news baseline for every source');
 
-  // 7) new headline in each source
+  // 7) new headline in each source (club news was removed: only RTP and CNN)
   sent = []; newsStage = 1;
-  await post('poll', { module: 'news' }); await wait(3200); // three banners, at least 1 s apart
+  await post('poll', { module: 'news' }); await wait(2200); // two banners, at least 1 s apart
   console.log(titles().join('\n'));
-  assert(sent.length === 3, 'one banner per source (RTP, CNN, club news)');
+  assert(sent.length === 2, 'one banner per source (RTP, CNN)');
   assert(sent.some(function (x) { return /RTP nova/.test(x.message); }), 'RTP headline');
   assert(sent.some(function (x) { return /CNN new/.test(x.message); }), 'CNN headline');
-  assert(sent.some(function (x) { return /Clube nova/.test(x.message); }), 'club news headline');
   assert(sent.every(function (x) { return x.source === 'tv-alerts'; }), 'every notify carries the source');
   assert(sent.every(function (x) { return x.volume === 30; }), 'news uses its own volume');
 

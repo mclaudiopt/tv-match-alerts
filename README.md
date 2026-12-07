@@ -369,3 +369,5 @@ Five changes requested by the reviewer (PR 42), each covered by a test:
 ## 0.5.51
 
 The look selector offers Samsung, full screen, glass bar and panel; a saved "overlay" is shown as the glass bar.
+
+- 0.6.1: weather widget (`wxscene.js`): `square` (340x340 on the right, one block at a time: now, tomorrow, hours, next days; every block has the place and its own title, slides in from the right edge and out the same way), `horizontal` (whole bar on top) or `vertical` (whole bar on the right), or `text` (the old banner); Settings of Weather choose the layout and what to show, with a test button per layout; icons are drawn with boxes; the text banner stays as the fallback.

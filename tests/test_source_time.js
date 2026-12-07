@@ -166,7 +166,6 @@ function find(list, re) { return list.filter(function (n) { return re.test(n.tit
   civRound = 1; sent = [];
   await poll(shard, 'civ', 2500);
   assert(find(sent, /Aviso de hoje/).sourceTime === ISO_DAY, 'an ANEPC notice carries its date');
-  assert(find(sent, /INEM/).sourceTime === PUB.getTime(), 'a civil headline carries its publication date');
   await test(shard, 'civ');
   assert(none(), 'the civil protection test sends no sourceTime');
   shard.stop();
