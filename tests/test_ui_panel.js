@@ -93,4 +93,32 @@ assert.ok(/\shidden/.test(sportPane[0]), 'Football pane hidden by default');
 // 5. No stored last tab: the panel keeps no localStorage/sessionStorage memory to restore on entry.
 assert.ok(!/localStorage|sessionStorage/.test(html), 'no last-tab memory restored on entry');
 
+// (G) Status line (2026-12-07): the title (icon + word + ":") and the text beside it sit on the
+//     same centre line, and the ":" is glued to the word (the flex gap used to push it away).
+// 1. The pair row (title + message) centres its items vertically instead of aligning on the
+//    baseline: the inline-flex title took its baseline from the SVG's bottom edge and rode higher.
+var pairpart = html.match(/\.paircard \.pairpart \{[^}]*\}/);
+assert.ok(pairpart, '.pairpart rule present');
+assert.ok(/align-items:center/.test(pairpart[0]), '.pairpart centres the title and the text on one line');
+assert.ok(!/align-items:baseline/.test(pairpart[0]), '.pairpart no longer aligns on the baseline');
+// 2. The title itself has no flex gap (a gap is also inserted before the CSS ":").
+var ptitle = html.match(/\.paircard \.pairtitle \{[^}]*text-transform:uppercase[^}]*\}/);
+assert.ok(ptitle, '.pairtitle rule present');
+assert.ok(!/(?:^|[\s;])gap:/.test(ptitle[0]), '.pairtitle has no flex gap');
+assert.ok(/display:inline-flex/.test(ptitle[0]) && /align-items:center/.test(ptitle[0]),
+  '.pairtitle keeps the icon and the word centred');
+// 3. The icon keeps its own spacing before the word, so ":" is glued to the word.
+var ptic = html.match(/\.paircard \.pairtitle \.ptic \{[^}]*\}/);
+assert.ok(ptic && /margin-right:5px/.test(ptic[0]), 'icon keeps its 5px spacing before the word');
+// 4. The ":" is a CSS ::after with no surrounding space.
+var pafter = html.match(/\.paircard \.pairtitle::after \{[^}]*\}/);
+assert.ok(pafter, '.pairtitle ":" rule present');
+var colon = (pafter[0].match(/content:"([^"]*)"/) || [])[1];
+assert.strictEqual(colon, ':', 'the CSS ":" carries no leading/trailing space');
+// 5. The labels carry no trailing space either (the space would show before the CSS ":").
+['checkCard:"Fila"', 'lastMsg:"Emitido"', 'checkCard:"Queue"', 'lastMsg:"Casted"'
+].forEach(function (s) { present(s, 'label without a trailing space'); });
+['checkCard:"Fila "', 'lastMsg:"Emitido "', 'checkCard:"Queue "', 'lastMsg:"Casted "'
+].forEach(function (s) { absent(s, 'no space before the ":"'); });
+
 console.log('ALL GOOD');

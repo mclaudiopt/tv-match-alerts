@@ -175,16 +175,19 @@ pre { white-space:pre-wrap; word-break:break-word; margin:0; font:11px/1.5 var(-
 .pairgrid > .paircard.activecard { height:auto; overflow:visible; }
 .pairgrid > .paircard .pairtitle { font-size:15px; margin:0 0 2px; }
 .pairgrid > .paircard .lastmsg { margin:0; line-height:1.3; }
-.paircard .pairpart { display:flex; gap:6px; align-items:baseline; }
+/* Title (icon + word + ":") and the text beside it share one centre line (2026-12-07). */
+.paircard .pairpart { display:flex; gap:6px; align-items:center; }
 #civ-list { flex:1 1 auto; min-width:0; white-space:normal; }
 #civ-list .club-head { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 #civ-list .msg { margin:2px 0; }
 #civ-list > * { display:block; height:auto; margin:0 0 8px; padding:0; border:0; overflow:visible; }
 #civ-status { display:none; }
 .pairpart.civnow { display:flex; flex-direction:column; gap:6px; }
-.paircard .pairtitle { margin:0; font-size:12px; font-weight:700; text-transform:uppercase; flex:none; display:inline-flex; align-items:center; gap:5px; }
-.paircard .pairtitle .ptic { flex:none; }
-.paircard .pairtitle::after { content:":"; }
+/* No gap here: the flex gap also pushed the CSS ":" away from the word. The space now lives
+   only between the icon and the word, so "FILA:" / "EMITIDO:" stay glued to the label. */
+.paircard .pairtitle { margin:0; font-size:12px; font-weight:700; text-transform:uppercase; flex:none; display:inline-flex; align-items:center; }
+.paircard .pairtitle .ptic { flex:none; margin-right:5px; }
+.paircard .pairtitle::after { content:":"; margin-left:0; }
 .paircard .pairpart .lastmsg { flex:1 1 auto; min-width:0; }
 .pairgrid > button.cardgear { flex:none; position:static; align-self:stretch; height:auto; min-height:44px; width:56px; }
 #tab-civ .pairgrid > button.cardgear { align-self:flex-start; height:44px; }
