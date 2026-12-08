@@ -10,7 +10,7 @@ var ACCENT_TO = 'aaaaaceeeeiiiiooooouuuu';
 // space in "morre " keeps the present tense apart from "morreu".
 var STRONG = [
     'ultima hora', 'urgente', 'sismo', 'terramoto', 'atentado', 'explosao',
-    'tiroteio', 'evacuacao', 'morreu', 'morre ', 'incendio de grande', 'estado de emergencia'
+    'tiroteio', 'evacuacao', 'morreu', 'morre ', 'incendio de grande', 'estado de emergencia', 'em atualizacao'
 ];
 
 // Common PT/EN stopwords (folded), dropped before two headlines are compared for similarity.

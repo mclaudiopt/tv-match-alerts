@@ -34,6 +34,16 @@ function sourceColor(name) {
     return PALETTE[h % PALETTE.length];
 }
 var BH = 52, BS = 36;
+// Short badge text for a source without a logo: a known short form, else the initials of its words
+// (at most 3), else the first 3 letters. The name is cut at the first bracket ("Record (PT, desporto)").
+var ABBR = { publico: 'PUB', record: 'REC', maisfutebol: 'MF', 'new york times': 'NYT' };
+function abbr(name) {
+    var n = String(name || '').replace(/\(.*$/, '').replace(/\s+/g, ' ').trim(), k = n.toLowerCase().replace(/[^a-z ]/g, ''), w, out = '', i;
+    if (Object.prototype.hasOwnProperty.call(ABBR, k)) { return ABBR[k]; }
+    w = n.split(' ');
+    if (w.length > 1) { for (i = 0; i < w.length && out.length < 3; i++) { out += w[i].charAt(0); } return out.toUpperCase(); }
+    return n.substring(0, 3).toUpperCase();
+}
 function breakLabel(lang) { return lang === 'pt' ? 'ULTIMA HORA' : 'BREAKING'; }
 // Age of the headline from its publication time (milliseconds): minutes under an hour, hours above.
 // No readable time (a test headline, for instance) reads "now"/"agora".
@@ -213,8 +223,10 @@ function build(item, o) {
             box(els, bx, by, blw, BH, BREAK, 14);
             txtFit(els, bx + 18, by + 4, blw - 36, BH - 8, COL.white, BS, blabel, 'l');
         } else {
-            box(els, x0, 24, 16, 16, sourceColor(source), 8);
-            txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
+            var ab = abbr(source), abw = R(textW(ab, 24)) + 24;
+            box(els, x0, 16, abw, 34, sourceColor(source), 10);
+            txtFit(els, x0 + 12, 17, abw - 24, 32, COL.white, 24, ab, 'l');
+            txt(els, x0 + abw + 12, 18, W - 148 - (x0 + abw + 12), 32, COL.white, 26, source, 'l');
         }
     }
     // With a logo the label sits on the same line as the logo, to the left of the age.
@@ -237,4 +249,4 @@ function build(item, o) {
     return { ok: true, body: { scene: r.scene, lane: 'corner', replace: 'news-' + key, ttl: Math.min(3600, hold + 30) },
         elements: r.elements, bytes: r.bytes };
 }
-module.exports = { build: build, lines: lines, linesPx: linesPx, textW: textW, sourceColor: sourceColor, ageLabel: ageLabel, breakLabel: breakLabel, BREAK: BREAK };
+module.exports = { abbr: abbr, build: build, lines: lines, linesPx: linesPx, textW: textW, sourceColor: sourceColor, ageLabel: ageLabel, breakLabel: breakLabel, BREAK: BREAK };

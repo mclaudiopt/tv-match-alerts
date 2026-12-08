@@ -148,8 +148,8 @@ function headlines(sc) { return sc.els.filter(function (e) { return e.t === 'tex
   assert(gotOff[0].scene && scenes.validate(gotOff[0].scene).ok, 'the scene is still valid');
   assert.strictEqual(images(gotOff[0].scene).length, 0, 'no img element in the scene with the switch off');
   assert(!gotOff[0].scene.els.some(function (e) { return e.src === 'image'; }), 'nothing points at the image field');
-  var dot = gotOff[0].scene.els.filter(function (e) { return e.t === 'box' && e.w === 16 && e.h === 16; })[0];
-  assert(dot && dot.x === 18, 'the source dot is back at the left edge');
+  var dot = gotOff[0].scene.els.filter(function (e) { return e.t === 'box' && e.h === 34; })[0];
+  assert(dot && dot.x === 18, 'the source badge is back at the left edge');
   var head = headlines(gotOff[0].scene);
   assert(head.length >= 1, 'the headline is on the card');
   head.forEach(function (e) {

@@ -83,8 +83,8 @@ var rn = news.build({ title: item.title, source: item.source, at: at }, { hold: 
 assert(rn.ok, rn.error);
 assert.strictEqual(images(rn.body.scene).length, 0, 'without a logo there is no img element (and no empty space)');
 assert.deepStrictEqual(Object.keys(rn.body).sort(), ['lane', 'replace', 'scene', 'ttl'], 'without a logo the body is the old one');
-var dot = rn.body.scene.els.filter(function (e) { return e.t === 'box' && e.w === 16 && e.h === 16; })[0];
-assert(dot && dot.x === 18 && dot.y === 24, 'the source dot stays at x 18');
+var dot = rn.body.scene.els.filter(function (e) { return e.t === 'box' && e.h === 34; })[0];   // the badge with the abbreviation (#14)
+assert(dot && dot.x === 18 && dot.y === 16, 'the source badge stays at x 18');
 assert(headlineEls(rn.body.scene).every(function (e) { return e.x === 18 && e.w === 720 - 36; }),
   'the headline uses the whole card width');
 assert.strictEqual(rn.body.scene.els.filter(function (e) { return e.t === 'box' && e.h === 3; })[0].w, 720 - 36,
@@ -202,7 +202,7 @@ async function pollFeed(feed, mode) {
   var withL = news.build({ title: item.title, source: item.source, at: at, logo: logo, logoRatio: 8.83 }, { hold: 10, key: 'rtp' }).body.scene.els;
   var noL = news.build({ title: item.title, source: item.source, at: at }, { hold: 10, key: 'rtp' }).body.scene.els;
   function hasSrc(es) { return es.some(function (e) { return e.t === 'text' && e.v === item.source; }); }
-  function hasDot(es) { return es.some(function (e) { return e.t === 'box' && e.w === 16 && e.h === 16; }); }
+  function hasDot(es) { return es.some(function (e) { return e.t === 'box' && (e.h === 34 || (e.w === 16 && e.h === 16)); }); }
   assert(!hasSrc(withL) && !hasDot(withL), 'with a logo there is no source name and no dot');
   assert(hasSrc(noL) && hasDot(noL), 'without a logo the source name and dot stay');
 
