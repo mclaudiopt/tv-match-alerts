@@ -211,7 +211,7 @@ Use the script — it runs the Notification Center drift check **first**, builds
 ```bat
 pwsh -File build.ps1
 pwsh -File build.ps1 -Install
-pwsh -File build.ps1 -Install -TvIp 192.168.1.7
+pwsh -File build.ps1 -Install -TvIp <TV-IP>
 ```
 
 The Vetro packer is vendored in `tools/vetro/` (MIT, see `tools/vetro/LICENSE`), so no clone in `%TEMP%` is needed.

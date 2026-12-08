@@ -4,19 +4,20 @@
 # Center). The NC API describes itself, so it is the source of truth: version, enums, fields and
 # limits are compared with the last snapshot. Exit codes: 0 = same, 1 = changed, 2 = unreachable.
 #
-#   pwsh -File check-nc.ps1
-#   pwsh -File check-nc.ps1 -Tv 192.168.1.7:8099
-#   pwsh -File check-nc.ps1 -Tv 192.168.1.3:8099
+#   pwsh -File check-nc.ps1 -Tv <TV-IP>:8099
 #
-# Each TV keeps its own snapshot (.nc-api.json for 192.168.1.7, .nc-api-<IP>.json for the others),
-# so checking a second TV cannot overwrite the first one's baseline.
+# The TV address is never written in this repository: pass -Tv or set VETRO_TV_IP.
+# The TV named by VETRO_TV_IP keeps the main snapshot (.nc-api.json); any other TV keeps
+# .nc-api-<IP>.json, so checking a second TV cannot overwrite the first one's baseline.
 
-param([string]$Tv = "192.168.1.7:8099", [string]$Snapshot = "")
+param([string]$Tv = "", [string]$Snapshot = "")
 
 $ErrorActionPreference = "Stop"
+if (-not $Tv -and $env:VETRO_TV_IP) { $Tv = ($env:VETRO_TV_IP -split ',')[0].Trim() + ":8099" }
+if (-not $Tv) { "No TV address: pass -Tv <TV-IP>:8099 or set VETRO_TV_IP."; exit 2 }
 if (-not $Snapshot) {
     $hostOnly = ($Tv -split ':')[0]
-    if ($hostOnly -eq '192.168.1.7') { $Snapshot = Join-Path $PSScriptRoot ".nc-api.json" }
+    if ($hostOnly -eq (($env:VETRO_TV_IP -split ',')[0]).Trim()) { $Snapshot = Join-Path $PSScriptRoot ".nc-api.json" }
     else { $Snapshot = Join-Path $PSScriptRoot (".nc-api-" + $hostOnly + ".json") }
 }
 $snap = $Snapshot

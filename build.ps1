@@ -2,7 +2,10 @@
 #
 #   pwsh -File build.ps1                          # check + pack
 #   pwsh -File build.ps1 -Install                 # check + pack + install on the TV
-#   pwsh -File build.ps1 -Install -TvIp 192.168.1.7,192.168.1.3
+#   pwsh -File build.ps1 -Install -TvIp <TV-IP>[,<TV-IP>...]
+#
+# The TV address is never written in this repository: pass -TvIp or set the VETRO_TV_IP
+# environment variable (comma-separated for several TVs).
 #
 # The Vetro packer is vendored in tools/vetro/ (MIT, see tools/vetro/LICENSE) so the build
 # never depends on a clone in %TEMP%. Staging lives in build/stage and is gitignored; never
@@ -10,11 +13,12 @@
 
 param(
     [switch]$Install,
-    [string[]]$TvIp = @("192.168.1.7")
+    [string[]]$TvIp = @($env:VETRO_TV_IP)
 )
 
 $ErrorActionPreference = "Stop"
 $TvIp = @($TvIp | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $TvIp.Count) { Write-Error "No TV address: pass -TvIp <TV-IP> or set VETRO_TV_IP."; exit 1 }
 $root = $PSScriptRoot
 $stage = Join-Path $root "build\stage"
 $dist = Join-Path $root "dist"
