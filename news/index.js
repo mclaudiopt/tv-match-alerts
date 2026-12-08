@@ -1196,7 +1196,7 @@ module.exports = function (ctx) {
             // it re-baselines on the first read.
             if (sub === 'migrate' && req.method === 'POST') {
                 readBody(req, function (raw) {
-                    var b = {}, keys = ['news', 'weather', 'civ', 'lang'], body = {}, migrated = [], mi, k;
+                    var b = {}, keys = ['news', 'weather', 'civ', 'lang', 'modules'], body = {}, migrated = [], mi, k;
                     try { b = JSON.parse(raw); } catch (e) { return sendJson(res, 400, { error: 'invalid JSON' }); }
                     if (!b || typeof b !== 'object' || Array.isArray(b)) { return sendJson(res, 400, { error: 'expected an object' }); }
                     if (rawCfg().migrated && b.force !== true) {
@@ -1214,7 +1214,7 @@ module.exports = function (ctx) {
                     var err = applyConfig(body, c);
                     if (err) { return sendJson(res, 400, { error: err }); }
                     var store = rawCfg();
-                    store.lang = c.lang;
+                    store.lang = c.lang; store.modules = c.modules;
                     syncWeatherViews(c);
                     store.weather = c.weather; store.news = c.news; store.civ = c.civ;
                     store.migrated = true;

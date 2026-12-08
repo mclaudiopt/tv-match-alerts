@@ -82,8 +82,9 @@ function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   // 1. The first migration copies the four keys and nothing else.
   var r = await post('migrate', state);
   assert(r.status === 200 && r.body && r.body.ok === true, 'first migrate answers 200 ok');
-  assert(has(r.body.migrated, 'lang') && has(r.body.migrated, 'news') && has(r.body.migrated, 'weather') && has(r.body.migrated, 'civ'), 'migrated lists the four keys');
-  assert(r.body.migrated.length === 4, 'migrated lists only those four keys');
+  assert(has(r.body.migrated, 'lang') && has(r.body.migrated, 'news') && has(r.body.migrated, 'weather') && has(r.body.migrated, 'civ'), 'migrated lists the the main keys');
+  assert(r.body.migrated.length === 5 && has(r.body.migrated, 'modules'), 'migrated lists the five keys (with the news/weather switches)');
+  assert(configStore.modules.news === true && configStore.modules.weather === true && configStore.modules.sport === undefined, 'news and weather switches migrated, sport ignored');
   assert(configStore.lang === 'pt', 'lang migrated');
   assert(same(configStore.news.feeds, ['rtp', 'observador']), 'news feeds migrated');
   assert(configStore.news.textSize === 'large' && configStore.news.interval === 10, 'news settings migrated');
