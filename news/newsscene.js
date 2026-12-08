@@ -33,6 +33,7 @@ function sourceColor(name) {
     for (i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
     return PALETTE[h % PALETTE.length];
 }
+var BH = 52, BS = 36;
 function breakLabel(lang) { return lang === 'pt' ? 'ULTIMA HORA' : 'BREAKING'; }
 // Age of the headline from its publication time (milliseconds): minutes under an hour, hours above.
 // No readable time (a test headline, for instance) reads "now"/"agora".
@@ -181,7 +182,7 @@ function build(item, o) {
     // field at draw time, so an invalid one would leave the img blank.
     var logo = /^https?:\/\//.test(String(it.logo || '')) && String(it.logo).length <= 290 ? String(it.logo) : '';
     var els = [], ls, i, hold, scene, r, key, x0, colW, headMax, ratio, lh = 0, lw = 0, dy = 0, H2;
-    var breaking = !!it.breaking, blabel = breaking ? breakLabel(lang) : '', blw = blabel ? R(textW(blabel, 22)) + 16 : 0;
+    var breaking = !!it.breaking, blabel = breaking ? breakLabel(lang) : '', blw = blabel ? R(textW(blabel, BS)) + 36 : 0;
     if (!title) { return { ok: false, error: 'no headline' }; }
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
     // The logo band: width/height ratio of the logo (default square), fitted into 420 x 90.
@@ -189,6 +190,13 @@ function build(item, o) {
         ratio = typeof it.logoRatio === 'number' && it.logoRatio >= 0.5 && it.logoRatio <= 12 ? it.logoRatio : 1;
         lh = Math.min(LOGO_MAXH, R(LOGO_MAXW / ratio)); lw = Math.min(LOGO_MAXW, R(lh * ratio)); dy = lh + LOGO_BELOW - 44;   // the logo replaces the 44 px header row (dot and source name)
     }
+    // The label is a big red pill (BH high). With a logo it sits level with the logo, left of the age, when
+    // there is room; otherwise (a wide logo) it gets its own row under the logo. Without a logo it is the header row.
+    var bx = 0, by = 0;
+    if (breaking && logo) {
+        if (LOGO_PAD + lw + 12 + blw <= W - 148 - 8) { bx = W - 148 - 8 - blw; by = R(LOGO_PAD + (lh - BH) / 2); }
+        else { bx = LOGO_PAD; by = LOGO_PAD + lh + 8; dy += BH + 8; }
+    } else if (breaking) { bx = LOGO_PAD; by = 12; dy = Math.max(dy, BH - 34); }
     H2 = H + dy;
     x0 = LOGO_PAD; colW = W - 2 * LOGO_PAD;
     // Characters per headline line follow the real column width, so the narrower column with a
@@ -202,8 +210,8 @@ function build(item, o) {
     if (!logo) {
         if (breaking) {
             // The red label takes the place of the source name (no dot, no name).
-            box(els, x0, 24, blw, 16, BREAK, 8);
-            txtFit(els, x0 + 8, 18, blw - 16, 32, COL.white, 22, blabel, 'l');
+            box(els, bx, by, blw, BH, BREAK, 14);
+            txtFit(els, bx + 18, by + 4, blw - 36, BH - 8, COL.white, BS, blabel, 'l');
         } else {
             box(els, x0, 24, 16, 16, sourceColor(source), 8);
             txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
@@ -211,9 +219,8 @@ function build(item, o) {
     }
     // With a logo the label sits on the same line as the logo, to the left of the age.
     if (breaking && logo) {
-        var by = R(LOGO_PAD + (lh - 32) / 2);
-        box(els, W - 148 - blw - 8, by + 6, blw, 16, BREAK, 8);
-        txtFit(els, W - 148 - blw, by, blw - 8, 32, COL.white, 22, blabel, 'l');
+        box(els, bx, by, blw, BH, BREAK, 14);
+        txtFit(els, bx + 18, by + 4, blw - 36, BH - 8, COL.white, BS, blabel, 'l');
     }
     txt(els, W - 148, logo ? R(LOGO_PAD + (lh - 32) / 2) : 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
     box(els, x0, 62 + dy, colW, 3, COL.line, 1);
