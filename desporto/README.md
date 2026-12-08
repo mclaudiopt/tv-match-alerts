@@ -1,0 +1,50 @@
+# Desporto (Vetro Shard)
+
+**Version 1.0.0.** This Shard sends **football** alerts — goals, opponent goals, cards, substitutions, disallowed
+goals, kick-off, half-time, full time and the next-fixture warning — on top of whatever is running, through
+[Notification Center](https://github.com/mclaudiopt/tv-notification-center). Everything runs on the TV; no PC is needed
+at runtime.
+
+"Desporto" is one of the two Shards split out of the old combined *News* Shard. It keeps the id **`match-alerts`**, so
+an existing installation keeps all of its configuration (followed clubs, alerts, the API-Football key, the goal layout)
+without any migration step. The other half is **News** (id `news-alerts`): news, weather and civil protection.
+
+## What it does
+
+- **Clubs**: follow up to 3 clubs at once, each with its own competition list and alert switches. A competition is
+  fetched once and shared by every club following it.
+- **Provider**: the public ESPN scoreboard (no key) by default, or API-Football if you save a key.
+- **Events**: every new goal between two polls, opponent goals, cards, substitutions, disallowed goals, kick-off,
+  half-time and full time; two of your clubs in the same match never announce the same goal twice.
+- **Next fixture**: a warning (default 30 min) before the next match, restored after a reboot.
+- **Goal scenes**: the event can be drawn as a scene (bar, corner or bottom) when the Notification Center offers it;
+  the plain banner is always built too, so an old hub still shows the alert.
+- **Goal simulation**: a test button per club, silent, so you can check the look without waiting for a match.
+
+## Configuration
+
+Saved in `ctx.config` under `football` (clubs, alerts, provider, goal layout, next-fixture window), `sim` (the
+simulation clubs), `keys.apifootball` and `history.last`/`history.seenEvent`. The panel has three tabs — **Settings**,
+**Football** and **System** — and every option is grouped in collapsible sections.
+
+## Routes (`/plugins/match-alerts/api/`)
+
+| Route | Method | Purpose |
+|---|---|---|
+| `ui` | GET | the panel |
+| `state` | GET | full state + config (panel only) |
+| `last` | GET | public, read-only widget snapshot (no config, no key) |
+| `teams` | POST | search clubs for a league |
+| `keycheck` | POST | validate the API-Football key (never returns it) |
+| `test-club` | POST | silent goal simulation for one club |
+| `test` | POST | test one event (`goal`, `against`, `card`, `sub`, `var`, `penalty`, `penMiss`, `start`, `half`, `end`, `next`) |
+| `poll` | POST | poll the sport module now |
+| `config` | POST | save the panel settings |
+| `clearlog` | POST | empty the in-memory log |
+
+## Build, install, test
+
+This Shard is built by the repository's `build.ps1 -Shard desporto` (or `-Shard all`). It is staged flat in
+`build/stage-desporto` and packed to `dist/match-alerts-1.0.0.vplugin`. The shared transport and scene builder are
+copied from `shared/` and verified by `check-shared.ps1`. Tests: `node desporto/tests/run.js`; syntax gate:
+`node scripts/es5-check.js`.

@@ -3,17 +3,12 @@
 // Plain ES5 (old TVs run Node 4.4). Outgoing: HTTPS GET to the public sources, POST notify on 127.0.0.1:8099.
 var fs = require('fs');
 var path = require('path');
-var http = require('http');
-var https = require('https');
 
-var NOTIFY = '/plugins/notification-center/api/notify';
-var DISMISS = '/plugins/notification-center/api/dismiss';
 var TITLE_PRE = 'PRE-MATCH';   // exact title for the kick-off warning, real or tested
 var WX_LAYOUTS = ['text', 'square', 'horizontal', 'vertical'];   // text = the plain banner; the others draw the weather widget scene
 var GOAL_LAYOUTS = ['bar', 'corner', 'bottom'];   // bar = today's normal banner; the others draw a scene
 var SCENE_HOLD = 12;           // scene stays 12 s, the event line goes at 10 s (hold - 2)
 var SCENE_KINDS = { goal: 1, against: 1, varNo: 1, var: 1, cardY: 1, cardR: 1, penalty: 1, penMiss: 1, sub: 1, start: 1, half: 1, end: 1, score: 1 };
-var MAX_BODY = 32768, MAX_HTTP = 5000000, MAX_LOG = 60;
 var MAX_CLUBS = 3, MAX_FEEDS = 12, MAX_COMPS = 8, MAX_PLACES = 10, MAX_WEATHER = 2;
 var E = {
     ball: String.fromCharCode(0x26BD),
@@ -166,13 +161,6 @@ var DEFAULTS = {
     news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0, textSize: 'normal' },
     lang: 'en'
 };
-// A saved boolean on/off sound is migrated to a name: on -> 'soft' (the hub's quiet default), off -> ''.
-// A new install has '' and sends no sound field, so the hub chooses per emitter/category.
-function normSound(v) {
-    if (v === true) { return 'soft'; }
-    if (v === false || v == null) { return ''; }
-    return String(v);
-}
 var TXT = {
     en: {
         goal: 'GOAL', against: 'Goal for ', cardY: 'Yellow card', cardR: 'Red card', sub: 'Substitution',
@@ -219,12 +207,9 @@ function matchView(m, kind, ex, logoFor) {
     };
 }
 module.exports = function (ctx) {
-    var running = false, stopped = false;
     // Shown next to the panel title. Read once from the manifest so it cannot drift from the bundle.
     var VERSION = '';
     try { VERSION = String(JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')).version || ''); } catch (e) { VERSION = ''; }
-    var timers = { sport: null, weather: null, news: null, civ: null };
-    var busy = { sport: false, weather: false, news: false, civ: false }, busyAt = {};
     var historyAt = 0;             // last time the history was written to ctx.config
     var historySnapshot = null;    // deep copy of the last written history, for change detection
     var last = {};                 // "<watch>|<match>" -> baseline for score/state/events (persisted)
@@ -233,29 +218,13 @@ module.exports = function (ctx) {
     var nextGame = {};                 // watch key -> { at, game } for the next fixture of that club
     var nextWarned = {};               // fixture id -> true, so the pre-kick-off banner is sent once
     var weatherWarned = {};            // "type|hour" -> true, so a proactive weather alert is sent once
-    var teamsCache = {}, log = [];
-    var providerHealth = {};        // provider -> { okAt, failAt, fails, last }
-    var HEALTH_HOSTS = {
-        'site.api.espn.com': 'espn',
-        'api.open-meteo.com': 'open-meteo',
-        'geocoding-api.open-meteo.com': 'open-meteo',
-        'api.ipma.pt': 'civ', 'prociv.gov.pt': 'civ', 'www.noticiasaominuto.com': 'civ',
-        'api.fogos.pt': 'civ', 'alertaportugal.pt': 'civ'
-    };
+    var teamsCache = {};
     var status = {
         sport: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
         weather: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
         civ: { at: 0, error: '', line: '', state: '', next: 0, source: '' },
         news: { at: 0, error: '', line: '', state: '', next: 0, source: '' }
     };
-    var allowedSounds = null, soundTimer = null;
-    var allowedModes = ['banner', 'full', 'overlay'];   // grown from the hub's enums.mode
-    var hasImage2 = false;          // NC 0.29+: hub offers image2 field for away logo
-    var hasHighlight = false;       // NC 0.30+: hub offers highlight field for scoring team logo
-    var hasSourceTime = false;      // NC 0.30.21+: hub shows when the source published it
-    var hasScene = false;           // NC 0.31+: hub accepts a JSON scene and draws it
-    var hasDismiss = false;         // NC 0.31+: POST dismiss can take a scene off the screen
-    var sceneDismiss = {};          // replace key -> timer, so a newer event cancels the old removal
     var civAlerts = [], civAreas = {};
     // Civil protection memory, kept in ctx.config: when each notice was first seen, and which sources were read at least once.
     var civSeen = {}, civBase = {}, civQuiet = false;
@@ -263,9 +232,36 @@ module.exports = function (ctx) {
     var STALE_MS = 3600000, OVER_MS = STALE_MS + 2 * 3600000, CIV_SEEN_MAX = 200;
     var weatherAt = 0;
 
-    // Split providers: all HTTP and notification code stays in this file; the modules only keep
-    // their own caches and expose plain ES5 functions. require() of a file inside the bundle is
-    // supported by the Vetro host (it unpacks subfolders before loading the entry file).
+    // ---- shared core ---------------------------------------------------------------------------------------------------------
+    // HTTP, the Notification Center sender (rate limit + retry), the small helpers and the
+    // per-module scheduler all live in shared/core.js. The Shard injects only its own module
+    // pollers, its enable check and its status object; the rest is generic transport.
+    var core = require('./shared/core')({
+        pollers: {
+            sport: function () { pollSport(); },
+            civ: function (manual) { pollCiv(!!manual); },
+            weather: function (manual) { pollWeather(!!manual); },
+            news: function (manual) { pollNews(!!manual); }
+        },
+        all: ['sport', 'civ', 'weather', 'news'],
+        isEnabled: function (name) { return name === 'civ' ? !!cfg().civ.enabled : !!cfg().modules[name]; },
+        status: status,
+        dir: __dirname
+    });
+    // Local aliases keep the module code below unchanged: it still calls clean(), banner(),
+    // schedule() and friends by their old names, which now point into the shared core.
+    var clean = core.clean, clamp = core.clamp, byId = core.byId, dec = core.dec,
+        decodeEnt = core.decodeEnt, stripTags = core.stripTags, cutWord = core.cutWord,
+        sendJson = core.sendJson, sendPublicJson = core.sendPublicJson, readBody = core.readBody,
+        addLog = core.addLog, normSound = core.normSound, normMode = core.normMode,
+        sameValue = core.sameValue, configChanged = core.configChanged, withoutAt = core.withoutAt,
+        getJson = core.getJson, getRaw = core.getRaw, getUrl = core.getUrl,
+        banner = core.banner, schedule = core.schedule, poll = core.poll, kick = core.kick,
+        refreshApi = core.refreshApi, clearSceneDismiss = core.clearSceneDismiss, sendFile = core.sendFile;
+
+    // Split providers: the modules only keep their own caches and expose plain ES5 functions.
+    // require() of a file inside the bundle is supported by the Vetro host (it unpacks subfolders
+    // before loading the entry file).
     var espn = require('./providers/espn')({
         getJson: getJson, clean: clean, addLog: addLog, fmtKick: fmtKick
     });
@@ -279,8 +275,8 @@ module.exports = function (ctx) {
         FEEDS: FEEDS, MAX_FEEDS: MAX_FEEDS,
         TXT: TXT, E: E, banner: banner, addLog: addLog,
         cfg: cfg, status: status, schedule: schedule, persistHistory: persistHistory,
-        isRunning: function () { return running && !stopped; },
-        hasScene: function () { return hasScene; },
+        isRunning: core.isRunning,
+        hasScene: core.hasScene,
         newsscene: newsscene
     });
     // Pure ES5 scene builder: it never sends anything and holds no state. Only used when the hub
@@ -303,70 +299,6 @@ module.exports = function (ctx) {
     function afTeams(l, cb) { return afApi.afTeams(l, cb); }
     function pollNews(manual) { return newsApi.pollNews(manual); }
 
-    // ---- small helpers --------------------------------------------------------------------------------------------------------
-    function clamp(v, lo, hi, def) { var n = parseInt(v, 10); if (!(n >= lo)) { return def; } return n > hi ? hi : n; }
-    // '' means "use the Notification Center default", never a hardcoded mode.
-    function normMode(v, def) { return v === '' ? '' : (allowedModes.indexOf(v) >= 0 ? v : def); }
-    function clean(s, max) { return String(s == null ? '' : s).replace(/[\x00-\x1f]/g, ' ').slice(0, max); }
-    // Cut at a word boundary and add an ellipsis: never longer than `max`, never inside a word and
-    // never between the two halves of an emoji. For text that has to fit whole on the screen.
-    function cutWord(s, max) {
-        var str = String(s == null ? '' : s), cut, sp;
-        if (str.length <= max) { return str; }
-        cut = str.slice(0, max > 1 ? max - 1 : 0);
-        if (cut && /[\uD800-\uDBFF]/.test(cut.charAt(cut.length - 1))) { cut = cut.slice(0, -1); }
-        sp = cut.lastIndexOf(' ');
-        if (sp > 0) { cut = cut.slice(0, sp); }
-        return cut + '\u2026';
-    }
-    function sendJson(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
-    // /api/last is meant for widgets and a small read-only site: allow cross-origin reads and
-    // never include ctx.config, keys or any secret in the answer.
-    function sendPublicJson(res, code, obj) {
-        res.writeHead(code, {
-            'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
-            'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS'
-        });
-        res.end(JSON.stringify(obj));
-    }
-    function readBody(req, cb) {
-        var s = '';
-        req.on('data', function (d) { s += d; if (s.length > MAX_BODY) { req.destroy(); } });
-        req.on('end', function () { cb(s); });
-    }
-    function addLog(mod, kind, text) {
-        log.unshift({ at: Date.now(), mod: mod, kind: kind, text: clean(text, 200) });
-        if (log.length > MAX_LOG) { log.pop(); }
-    }
-    function byId(list, id) { var i; for (i = 0; i < list.length; i++) { if (list[i].id === id) { return list[i]; } } return null; }
-    function dec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-    // Feeds escape apostrophes as &#039; and friends. Decode every numeric entity plus the usual named
-    // ones, otherwise the TV shows the raw code. &amp; goes last so "&amp;lt;" cannot become "<".
-    function decodeEnt(s) {
-        function num(n, base) {
-            var c = parseInt(n, base);
-            if (!(c > 0) || c > 0x10FFFF) { return null; }
-            if (c > 0xFFFF) {
-                c -= 0x10000;
-                return String.fromCharCode(0xD800 + (c >> 10), 0xDC00 + (c & 0x3FF));
-            }
-            return String.fromCharCode(c);
-        }
-        return String(s == null ? '' : s)
-            .replace(/&#(\d{1,7});/g, function (a, n) { var r = num(n, 10); return r === null ? a : r; })
-            .replace(/&#x([0-9a-f]{1,6});/gi, function (a, n) { var r = num(n, 16); return r === null ? a : r; })
-            .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-            .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-            .replace(/&hellip;/g, '\u2026').replace(/&mdash;/g, '\u2014').replace(/&ndash;/g, '\u2013')
-            .replace(/&lsquo;/g, '\u2018').replace(/&rsquo;/g, '\u2019')
-            .replace(/&ldquo;/g, '\u201C').replace(/&rdquo;/g, '\u201D')
-            .replace(/&euro;/g, '\u20AC').replace(/&pound;/g, '\u00A3').replace(/&deg;/g, '\u00B0')
-            .replace(/&amp;/g, '&');
-    }
-    function stripTags(s) {
-        return decodeEnt(String(s == null ? '' : s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-            .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-    }
     // One banner per event, even when both clubs of the match are followed.
     function once(key) {
         var now = Date.now();
@@ -377,123 +309,9 @@ module.exports = function (ctx) {
     }
 
     // ---- HTTP -----------------------------------------------------------------------------------------------------------------
-    function getRaw(host, p, headers, parse, cb) { getVia(https, host, p, headers, parse, cb); }
-    function noteHealth(host, ok, err) {
-        var h = String(host || ''), name = HEALTH_HOSTS[h];
-        if (!name && /news\.google|rtp\.pt|publico\.pt|observador\.pt|record\.pt|maisfutebol\.pt|bbc\.|cnn\.|sky\.|nytimes\.|wsj\.|apnews\.|reuters\./.test(h)) { name = 'rss'; }
-        if (!name) { return; }
-        var p = providerHealth[name] || (providerHealth[name] = { okAt: 0, failAt: 0, fails: 0, last: '' });
-        if (ok) { p.okAt = Date.now(); p.fails = 0; p.last = 'ok'; }
-        else { p.failAt = Date.now(); p.fails++; p.last = clean(String(err || 'error'), 120); }
-    }
-    function getVia(lib, host, p, headers, parse, cb) {
-        var done = false, hard = null;
-        function end(err, data) { if (!done) { done = true; clearTimeout(hard); noteHealth(host, !err, err); cb(err, data); } }
-        var h = { 'Accept-Encoding': 'identity', 'User-Agent': 'vetro-tv-alerts' }, k;
-        for (k in headers) { if (headers.hasOwnProperty(k)) { h[k] = headers[k]; } }
-        try {
-            var rq = lib.get({ host: host, path: p, headers: h, timeout: 12000 }, function (r) {
-                var s = '';
-                r.setEncoding('utf8');
-                r.on('data', function (d) { s += d; if (s.length > MAX_HTTP) { r.destroy(); end('too large'); } });
-                // A connection that dies mid-body used to leave the module without a next poll.
-                r.on('error', function (e) { end(String(e && e.message || e)); });
-                r.on('aborted', function () { end('aborted'); });
-                r.on('end', function () {
-                    if (r.statusCode !== 200) { return end('http ' + r.statusCode); }
-                    if (!parse) { return end(null, s); }
-                    try { end(null, JSON.parse(s)); } catch (e) { end('bad json'); }
-                });
-            });
-            rq.on('error', function (e) { end(String(e && e.message || e)); });
-            rq.on('timeout', function () { rq.destroy(); end('timeout'); });
-            // The `timeout` option is ignored by Node 4 (old TVs): without these a stalled request kept busy[] set forever.
-            if (rq.setTimeout) { rq.setTimeout(12000); }
-            hard = setTimeout(function () { if (!done) { try { rq.destroy(); } catch (e2) { } end('timeout'); } }, 20000);
-        } catch (e) { end('request failed'); }
-    }
-    // Some feeds (CNN) are only served over plain HTTP; pick the module from the URL scheme.
-    function getUrl(url, headers, parse, cb) {
-        var m = /^(https?):\/\/([^\/]+)(\/.*)?$/.exec(String(url || ''));
-        if (!m) { return cb('bad url'); }
-        getVia(m[1] === 'http' ? http : https, m[2], m[3] || '/', headers, parse, cb);
-    }
-    function getJson(host, p, headers, cb) { getRaw(host, p, headers, true, cb); }
-    // The Notification Center is local HTTP (not HTTPS) and describes itself. The list of sounds
-    // has changed three times in a day, so read it instead of trusting a constant in this file.
-    function localJson(p, cb) {
-        var done = false;
-        function end(err, data) { if (!done) { done = true; cb(err, data); } }
-        try {
-            var rq = http.get({ host: '127.0.0.1', port: 8099, path: p, timeout: 4000 }, function (r) {
-                var s = '';
-                r.setEncoding('utf8');
-                r.on('data', function (d) { s += d; if (s.length > MAX_HTTP) { r.destroy(); end('too large'); } });
-                r.on('error', function (e) { end(String(e && e.message || e)); });
-                r.on('aborted', function () { end('aborted'); });
-                r.on('end', function () {
-                    if (r.statusCode !== 200) { return end('http ' + r.statusCode); }
-                    try { end(null, JSON.parse(s)); } catch (e) { end('bad json'); }
-                });
-            });
-            rq.on('error', function (e) { end(String(e && e.message || e)); });
-            rq.on('timeout', function () { rq.destroy(); end('timeout'); });
-        } catch (e) { end('request failed'); }
-    }
-    // The only other call to the hub besides notify: take a finished scene off the screen. Like
-    // localJson it is fire-and-forget; the hub decides whether a scene is really waiting.
-    function localPost(p, obj) {
-        var text = JSON.stringify(obj || {});
-        try {
-            var rq = http.request({
-                host: '127.0.0.1', port: 8099, path: p, method: 'POST', timeout: 4000,
-                headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) }
-            }, function (r) { if (r && r.resume) { r.resume(); } });
-            rq.on('error', function (e) { addLog('notify', 'error', 'dismiss failed: ' + String(e && e.message || e)); });
-            rq.on('timeout', function () { rq.destroy(); });
-            if (rq.setTimeout) { rq.setTimeout(4000); }
-            rq.write(text);
-            rq.end();
-        } catch (e) { addLog('notify', 'error', 'dismiss failed: ' + String(e && e.message || e)); }
-    }
-    function clearSceneDismiss() {
-        Object.keys(sceneDismiss).forEach(function (k) { clearTimeout(sceneDismiss[k]); });
-        sceneDismiss = {};
-    }
-    // A scene holds itself for `hold` seconds on the hub; when the hub also offers `dismiss` we
-    // remove it explicitly just after the fade. A new event with the same replace key wins.
-    function scheduleDismiss(key, hold) {
-        if (!hasDismiss || !key) { return; }
-        if (sceneDismiss[key]) { clearTimeout(sceneDismiss[key]); }
-        sceneDismiss[key] = setTimeout(function () {
-            delete sceneDismiss[key];
-            if (stopped) { return; }
-            localPost(DISMISS, { source: 'tv-alerts', replace: key });
-        }, (hold + 1) * 1000);
-    }
-
+    // (moved to shared/core.js: getVia, getUrl, getJson, getRaw, localJson, localPost, noteHealth)
     // ---- banners -------------------------------------------------------------------------------------------------------------
-    // Read the hub's own enums: unknown sounds are silently dropped (fall back to `alert`), and
-    // new look modes (glass, panel, both...) only appear in the panel if the hub offers them.
-    function refreshApi() {
-        localJson('/plugins/notification-center/api/api', function (err, d) {
-            if (err || !d || !d.enums) { return; }
-            if (d.enums.sound instanceof Array && d.enums.sound.length) {
-                var list = {}, i;
-                for (i = 0; i < d.enums.sound.length; i++) { list[d.enums.sound[i]] = true; }
-                allowedSounds = list;
-            }
-            if (d.enums.mode instanceof Array && d.enums.mode.length) { allowedModes = d.enums.mode.slice(0); }
-            // NC 0.29.0: image2 and highlight for goals. The Shard only sends them if the hub offers them.
-            var features = d.features instanceof Array ? d.features : [];
-            hasImage2 = features.indexOf('image2') >= 0;
-            hasHighlight = features.indexOf('highlight') >= 0;
-            hasSourceTime = features.indexOf('sourceTime') >= 0;
-            hasScene = features.indexOf('scene') >= 0;
-            hasDismiss = features.indexOf('dismiss') >= 0;
-            if (!hasScene) { clearSceneDismiss(); }
-        });
-    }
+    // (moved to shared/core.js: refreshApi, banner, bannerSend, drainBannerQueue, the queue/retry)
     // `sourceTime` for the hub, from what the source says. A date and time with its zone becomes milliseconds; without a zone old Node
     // would guess the zone, so only the date is kept. Anything else gives 0 (no field).
     function sourceStamp(v) {
@@ -508,217 +326,9 @@ module.exports = function (ctx) {
         if (!m || typeof offset !== 'number') { return 0; }
         return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) - offset * 1000;
     }
-    // Global rate limit across every module. The NC queue has only 5 slots and plays one sound per
-    // 0.8 s, so flooding it hides important alerts. Excess banners wait in a small queue, but the
-    // queue is bounded: once it is full the oldest (stale) banner is dropped and logged. Civil
-    // protection `high` priority bypasses the limit and is never queued.
-    var BANNER_MAX_MIN = 4, BANNER_GAP = 1000, BANNER_QUEUE_MAX = 12;
-    var sendTimes = [], bannerQueue = [], bannerTimer = null;
-    var lastSent = null;   // last notification the hub accepted, for the panel's "On the TV" preview
-    // The Notification Center says whether it took the notification. A network error, a timeout, a 5xx, a 429 or an answer "failed" is tried again
-    // (3 times at most); a 400 or 403 is not. A retry goes back to the main banner queue (4/min, 1 s gap) with a `notBefore` taken from
-    // Retry-After: there is no private retry timer to cancel, and an item is never sent after its ttl. stop() empties the queue and its timer.
-    var NC_TRIES = 3, NC_WAIT = 30000, NC_RETRY_MAX = 300000;
-    // Match alerts can be held back so the announcement does not get ahead of the picture.
-    var alertDelayTimers = [];
-    function clearAlertDelays() { alertDelayTimers.forEach(function (t) { clearTimeout(t); }); alertDelayTimers = []; }
-    function ttlExpired(item) { return item.ttl > 0 && Date.now() - item.createdAt >= item.ttl * 1000; }
-    function requeueBanner(item) {
-        while (bannerQueue.length >= BANNER_QUEUE_MAX) {
-            bannerQueue.shift();
-            addLog('notify', 'queue', 'banner queue full (' + BANNER_QUEUE_MAX + '): oldest banner dropped');
-        }
-        bannerQueue.push(item);
-    }
-    function bannerSend(item) {
-        if (stopped) { return; }
-        var text = item.text, tries = item.tries || 0, done = false;
-        function fail(e, again) {
-            if (done) { return; }
-            done = true;
-            var retry = again > 0 && tries + 1 < NC_TRIES && !stopped && !ttlExpired(item);
-            addLog('notify', 'error', String(e && e.message || e || 'notify failed') + (retry ? ' (will retry via queue)' : ''));
-            if (!retry) { return; }
-            // Same notification, one more attempt. It re-enters the normal queue instead of using a
-            // private timer, so the 4/minute and 1 s rules still apply to every retry as well.
-            requeueBanner({ text: text, high: item.high, ttl: item.ttl, createdAt: item.createdAt,
-                tries: tries + 1, notBefore: Date.now() + Math.max(100, Math.min(again, NC_RETRY_MAX)) });
-            drainBannerQueue();
-        }
-        function answer(code, raw) {
-            var j = null, wait;
-            try { j = JSON.parse(raw); } catch (e) { j = null; }
-            // A 400 on a scene request is not retried as-is: the hub says the scene is invalid,
-            // so deliver the ordinary banner instead. `fallback` exists only on scene requests.
-            if ((code === 400 && item.fallback) || (j && j.status === 'failed')) {
-                if (item.fallback) {
-                    done = true;
-                    addLog('notify', 'scene', 'scene refused by the hub, sending the normal banner');
-                    requeueBanner({ text: item.fallback, high: item.high, ttl: item.ttl,
-                        createdAt: item.createdAt, tries: 0, notBefore: 0 });
-                    drainBannerQueue();
-                    return;
-                }
-            }
-            if (code && code !== 200) {
-                wait = code === 429 ? (j && j.retryAfter > 0 ? Math.min(j.retryAfter, 300) * 1000 : NC_WAIT) : (code >= 500 ? NC_WAIT : 0);
-                return fail('http ' + code + (j && j.error ? ': ' + j.error : ''), wait);
-            }
-            if (j && j.status === 'failed') { return fail('Notification Center: ' + (j.reason || 'failed'), NC_WAIT); }
-            // The hub accepted it: remember exactly what is now on the TV for the panel preview.
-            var sent = {};
-            try { sent = JSON.parse(text) || {}; } catch (e) { sent = {}; }
-            lastSent = {
-                at: Date.now(), title: String(sent.title || '').slice(0, 40),
-                message: String(sent.message || '').slice(0, 200),
-                status: (j && j.status) || 'queued', category: String(sent.category || '')
-            };
-            // A queued scene starts its hold when it is shown; dismissing it from the send time
-            // could cut it short. Dismiss only what the hub says is on screen.
-            if (sent.scene && sent.replace && (!j || !j.status || j.status === 'shown')) {
-                scheduleDismiss(sent.replace, sent.scene.hold || SCENE_HOLD);
-            }
-            done = true;
-        }
-        try {
-            var rq = http.request({
-                host: '127.0.0.1', port: 8099, path: NOTIFY, method: 'POST', timeout: 5000,
-                headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) }
-            }, function (r) {
-                var raw = '';
-                // Mocks in the tests may omit statusCode and events; real Node responses always have them.
-                if (!r) { return; }
-                // Only a 429 needs its body (retryAfter): any other error is decided by the status alone.
-                if (r.statusCode && r.statusCode !== 200 && (r.statusCode !== 429 || !r.on)) { answer(r.statusCode, ''); }
-                if (r.on) {
-                    r.on('data', function (d) { if (raw.length < 4000) { raw += d; } });
-                    r.on('end', function () { if (!done) { answer(r.statusCode, raw); } });
-                }
-                if (r.resume) { r.resume(); }
-            });
-            var late = function () { fail('Notification Center timeout', NC_WAIT); rq.destroy(); };
-            rq.on('error', function (e) { fail(e, NC_WAIT); });
-            rq.on('timeout', late);
-            // The `timeout` option does nothing on the old Node of some TVs.
-            if (rq.setTimeout) { rq.setTimeout(5000); }
-            rq.write(text);
-            rq.end();
-        } catch (e) { fail(e, 0); }
-    }
-    function drainBannerQueue() {
-        // Cancel the handle that fired (or the one scheduled by the previous call). Clearing the
-        // field first used to leave orphan timers running after stop().
-        var fired = bannerTimer;
-        bannerTimer = null;
-        clearTimeout(fired);
-        var now = Date.now(), wait = 0, i, item, picked, retryWait;
-        while (sendTimes.length && now - sendTimes[0] >= 60000) { sendTimes.shift(); }
-        while (bannerQueue.length) {
-            if (sendTimes.length >= BANNER_MAX_MIN) { break; }
-            if (sendTimes.length && now - sendTimes[sendTimes.length - 1] < BANNER_GAP) { break; }
-            // A notification whose ttl has passed is stale: never deliver it, not even a retry.
-            for (i = 0; i < bannerQueue.length; i++) {
-                if (ttlExpired(bannerQueue[i])) {
-                    bannerQueue.splice(i, 1);
-                    addLog('notify', 'queue', 'banner ttl expired, dropped');
-                    i--;
-                }
-            }
-            if (!bannerQueue.length) { break; }
-            // Retries carry a notBefore (Retry-After). Waiting ones must not block fresh banners.
-            picked = -1;
-            for (i = 0; i < bannerQueue.length; i++) {
-                if (!bannerQueue[i].notBefore || bannerQueue[i].notBefore <= now) { picked = i; break; }
-            }
-            if (picked < 0) { break; }
-            item = bannerQueue.splice(picked, 1)[0];
-            bannerSend(item);
-            sendTimes.push(Date.now());
-            now = Date.now();
-        }
-        if (bannerQueue.length) {
-            if (sendTimes.length >= BANNER_MAX_MIN) { wait = Math.max(100, 60000 - (now - sendTimes[0])); }
-            else if (sendTimes.length) { wait = Math.max(100, BANNER_GAP - (now - sendTimes[sendTimes.length - 1])); }
-            // Wake up at the earliest Retry-After of the items that are still waiting.
-            for (i = 0; i < bannerQueue.length; i++) {
-                item = bannerQueue[i];
-                if (item.notBefore && item.notBefore > now) {
-                    retryWait = Math.max(100, item.notBefore - now);
-                    wait = wait ? Math.min(wait, retryWait) : retryWait;
-                }
-            }
-            if (wait) {
-                // A synchronous notify failure can re-enter this function and schedule a timer of
-                // its own; do not leave that handle behind when setting the next one.
-                clearTimeout(bannerTimer);
-                bannerTimer = setTimeout(drainBannerQueue, wait);
-            }
-        }
-    }
-    // Notification Center 0.8.0: `source` labels the origin, `sound` plays a chime, `group:false`
-    // shows every banner even when two look identical, `mode` picks banner / full / overlay.
-    function banner(title, message, level, icon, seconds, opts) {
-        if (stopped) { return; }
-        opts = opts || {};
-        // Regra 4: sound, volume, mode and duration go out only when the user chose them in the
-        // Shard. An empty/zero value means "Notification Center default" and the field is omitted.
-        var body = {
-            title: clean(title, 40), message: clean(message, 200), level: level, icon: icon || '',
-            source: 'tv-alerts', category: opts.category || 'sport'
-        };
-        if (opts.mode) { body.mode = opts.mode; }
-        if (seconds > 0) { body.duration = seconds; }
-        if (opts.sound) {
-            var snd = opts.sound;
-            if (allowedSounds && !allowedSounds[snd]) { snd = allowedSounds.alert ? 'alert' : ''; }
-            if (snd) { body.sound = snd; }
-        }
-        if (opts.group === false) { body.group = false; }
-        if (opts.ttl >= 1) { body.ttl = Math.min(3600, Math.floor(opts.ttl)); }
-        if (opts.volume >= 10 && opts.volume <= 100) { body.volume = opts.volume; }
-        if (opts.theme === 'sport' || opts.theme === 'news') { body.theme = opts.theme; }
-        // NC 0.8+: a PNG URL becomes the icon of the overlay bar; the emoji `icon` stays as fallback.
-        if (opts.image && /^https?:\/\//.test(opts.image) && opts.image.length <= 290) { body.image = opts.image; }
-        // NC 0.29+: away crest next to the home one; NC 0.30+: the crest of the scorer fades in and out.
-        if (hasImage2 && opts.image2 && /^https?:\/\//.test(opts.image2) && opts.image2.length <= 290) { body.image2 = opts.image2; }
-        if (hasHighlight && opts.highlight && body.image) { body.highlight = opts.highlight; }
-        if (hasSourceTime && opts.sourceTime) { body.sourceTime = opts.sourceTime; }
-        // NC 0.13+: high priority goes first and is shown even during quiet hours (civil protection).
-        if (opts.priority === 'high') { body.priority = 'high'; }
-        // `createdAt` and `ttl` travel with the item: a retry is never sent after the point where
-        // the notification stops being meaningful (the hub's ttl, or one hour when none was given).
-        var item = { text: JSON.stringify(body), high: opts.priority === 'high',
-            ttl: opts.ttl >= 1 ? Math.min(3600, Math.floor(opts.ttl)) : 3600,
-            createdAt: Date.now(), tries: 0, notBefore: 0 };
-        // NC 0.31+: a scene is extra data on the same notification. The plain body above is kept
-        // untouched as the fallback: an old hub ignores `scene`, and a refusal is answered with
-        // the normal banner instead of losing the alert.
-        var scene = hasScene && opts.scene && opts.scene.ok ? opts.scene : null;
-        if (scene) {
-            if (!opts.sceneOnly) { item.fallback = JSON.stringify(body); }
-            body.scene = scene.body.scene;
-            body.lane = scene.body.lane;
-            body.replace = scene.body.replace;
-            if (scene.body.image3) { body.image3 = scene.body.image3; }
-            delete body.mode;
-            delete body.duration;
-            delete body.highlight;
-            item.text = JSON.stringify(body);
-        }
-        if (item.high) {
-            // Emergency notices never wait behind routine banners.
-            bannerSend(item);
-            sendTimes.push(Date.now());
-            drainBannerQueue();
-            return;
-        }
-        while (bannerQueue.length >= BANNER_QUEUE_MAX) {
-            bannerQueue.shift();
-            addLog('notify', 'queue', 'banner queue full (' + BANNER_QUEUE_MAX + '): oldest banner dropped');
-        }
-        bannerQueue.push(item);
-        drainBannerQueue();
-    }
+    // ---- banners -------------------------------------------------------------------------------------------------------------
+    // (moved to shared/core.js: BANNER_MAX_MIN/GAP/QUEUE_MAX, the queue, bannerSend, drainBannerQueue,
+    //  banner, ttlExpired, requeueBanner, clearAlertDelays, scheduleDismiss and refreshApi)
     // Default sound for every sport notification: `reward` (present in all NC versions).
     // Muted when the module's sound switch is off; banner() falls back to `alert` if a sound is
     // ever unknown, so this list does not depend on the NC version.
@@ -729,25 +339,11 @@ module.exports = function (ctx) {
     function lineOf(m) {
         return clean(m.home.name + ' ' + m.home.score + '-' + m.away.score + ' ' + m.away.name + (m.clock ? ' (' + m.clock + ')' : ''), 160);
     }
-    // Goals, cards, half-time and full time can be held back to match the broadcast; kick-off,
-    // substitutions, penalties, disallowed goals and score updates go out straight away. The
-    // Notification Center never sees the delay: it is entirely a Shard-side timer.
-    var DELAYED_KINDS = { goal: 1, against: 1, cardY: 1, cardR: 1, half: 1, end: 1 };
     function sendAnnouncement(kind, w, title, msg, level, icon, seconds, opts) {
-        var delay = 0;   // football alerts are always immediate (the delay setting was removed)
-        if (delay <= 0) {
-            banner(title, msg, level, icon, seconds, opts);
-            addLog('sport', kind, title + ' - ' + msg);
-            return;
-        }
-        var timer = setTimeout(function () {
-            var i = alertDelayTimers.indexOf(timer);
-            if (i >= 0) { alertDelayTimers.splice(i, 1); }
-            if (stopped) { return; }
-            banner(title, msg, level, icon, seconds, opts);
-            addLog('sport', kind, title + ' - ' + msg);
-        }, delay * 1000);
-        alertDelayTimers.push(timer);
+        // Football alerts are always immediate (the delay setting was removed), so the banner goes
+        // straight out; the Shard keeps no private delay timer for it.
+        banner(title, msg, level, icon, seconds, opts);
+        addLog('sport', kind, title + ' - ' + msg);
     }
     // `w` is a watch: { key, name, teamId, alerts, goalSeconds, sound, mode, lang, alertDelay }.
     function announce(kind, w, m, ex) {
@@ -777,7 +373,7 @@ module.exports = function (ctx) {
         else { title = t.end; icon = E.flag; }
         // Both crests, home on the left, when the hub takes them and both exist; a goal highlights the side that scored.
         var img = w.logo || '', img2 = '', hl = '';
-        if (hasImage2) {
+        if (core.hasImage2()) {
             var homeLogo = logoFor(w.kind, w.provider, w.sport, m.home.id), awayLogo = logoFor(w.kind, w.provider, w.sport, m.away.id);
             if (homeLogo && awayLogo) {
                 img = homeLogo; img2 = awayLogo;
@@ -788,7 +384,7 @@ module.exports = function (ctx) {
         // layout. The Shard still builds the ordinary notification: it is the fallback if the hub
         // is old, refuses the scene, or the scene cannot be built from this match.
         var sc = null;
-        if (hasScene && w.goalLayout && w.goalLayout !== 'bar' && SCENE_KINDS[kind]) {
+        if (core.hasScene() && w.goalLayout && w.goalLayout !== 'bar' && SCENE_KINDS[kind]) {
             var vw = matchView(m, kind === 'var' ? 'varNo' : kind, ex, function (id) {
                 return logoFor(w.kind, w.provider, w.sport, id);
             });
@@ -1053,11 +649,11 @@ module.exports = function (ctx) {
         o.weatherWhen = WEATHER_WHEN;
         o.maxWeather = MAX_WEATHER;
         o.feeds = FEEDS;
-        o.modes = allowedModes.slice(0);
-        o.sounds = allowedSounds ? Object.keys(allowedSounds) : [];   // for the Sound selects in the panel
+        o.modes = core.modes();
+        o.sounds = core.sounds();         // for the Sound selects in the panel
         o.goalLayouts = GOAL_LAYOUTS.slice(0);
         o.weatherLayouts = WX_LAYOUTS.slice(0);
-        o.scene = hasScene;               // the panel hides the layout card on an old hub
+        o.scene = core.hasScene();        // the panel hides the layout card on an old hub
         return o;
     }
     // Public, read-only view of the last known state. Only status lines and match baselines:
@@ -1108,26 +704,7 @@ module.exports = function (ctx) {
     // ---- persisted warnings and next-fixture hints -----------------------------------------------------------------------------
     // The warning must survive a Shard or TV restart: keep the already-warned fixture ids in
     // ctx.config (memory-only used to repeat the banner inside the pre-kick-off window).
-    // Only write to ctx.config when the content actually changed. Key order must not count as a
-    // change, so compare values recursively instead of comparing JSON strings.
-    function sameValue(a, b) {
-        var ka, kb, i;
-        if (a === b) { return true; }
-        if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { return false; }
-        if (Array.isArray(a) !== Array.isArray(b)) { return false; }
-        ka = Object.keys(a); kb = Object.keys(b);
-        if (ka.length !== kb.length) { return false; }
-        for (i = 0; i < ka.length; i++) {
-            if (!Object.prototype.hasOwnProperty.call(b, ka[i]) || !sameValue(a[ka[i]], b[ka[i]])) { return false; }
-        }
-        return true;
-    }
-    function configChanged(store, key, newValue) { return !sameValue(store[key], newValue); }
-    function withoutAt(v) {
-        var o = {}, k;
-        for (k in v) { if (k !== 'at' && v.hasOwnProperty(k)) { o[k] = v[k]; } }
-        return o;
-    }
+    // (sameValue / configChanged / withoutAt live in shared/core.js; the aliases above use them)
     function persistNextWarned() {
         var store = rawCfg(), prev = store.nextNotified || {}, keys = Object.keys(nextWarned);
         var out = {}, i, list;
@@ -1692,7 +1269,7 @@ module.exports = function (ctx) {
         // hold and replace key (opts.hold, opts.key) so several test scenes do not replace one another.
         hold = (typeof opts.hold === 'number' && opts.hold % 1 === 0 && opts.hold >= 3 && opts.hold <= 300) ? opts.hold : (c.civ.seconds > 0 ? c.civ.seconds : 10);
         var seq = null, sc;
-        if (hasScene && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
+        if (core.hasScene() && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
             sc = civscene.build({
                 level: lv === 'warn' ? 'warn' : lv, head: (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source),
                 title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
@@ -1733,7 +1310,7 @@ module.exports = function (ctx) {
                 var t = setTimeout(function () {
                     var k = civTestTimers.indexOf(t);
                     if (k >= 0) { civTestTimers.splice(k, 1); }
-                    if (stopped) { return; }
+                    if (core.isStopped()) { return; }
                     civAnnounce(a, c, true, { key: a.key, hold: CIV_TEST_HOLD, scene: true });
                 }, gap);
                 civTestTimers.push(t);
@@ -1975,7 +1552,7 @@ module.exports = function (ctx) {
                     // The widget is the square (a sequence of scenes, one block at a time) or a whole bar (one scene, horizontal or vertical):
                     // extra data on the same notification. The text banner stays the fallback for an old hub or a refused scene.
                     var seq = null, k, hdr = wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short;
-                    if (hasScene && layout !== 'text') {
+                    if (core.hasScene() && layout !== 'text') {
                         seq = wxscene.build(w.provider === 'ipma' ? wxscene.viewIpma(raw && raw.data, short, c.lang, wx.state) :
                             wxscene.viewOpenMeteo(raw, short, c.lang, wx.state),
                             { layout: layout, show: w.show, hold: w.seconds > 0 ? w.seconds : (layout === 'square' ? 8 : 20), key: slot.id });
@@ -2003,51 +1580,9 @@ module.exports = function (ctx) {
         pollOne(places[0], 0);
     }
 
-    // ---- scheduler -----------------------------------------------------------------------------------------------------------
-    function schedule(name, ms) {
-        busy[name] = false;
-        if (!running) { return; }
-        status[name].next = Date.now() + ms;
-        clearTimeout(timers[name]);
-        timers[name] = setTimeout(function () { poll(name); }, ms);
-    }
-    function poll(name, manual) {
-        if (!running) { return; }
-        if (name === 'all') { poll('sport'); poll('civ'); poll('weather'); poll('news'); return; }
-        // A disabled module must not be polled again: "Check now" used to restart the timers of every
-        // module, including the ones switched off. Manual tests are the exception: they must work
-        // even when the module is off, but still go through the busy[] guard below.
-        if (!manual && (name === 'civ' ? !cfg().civ.enabled : !cfg().modules[name])) { status[name].next = 0; return; }
-        // One poll at a time per module: "Check now" plus the timer used to run two requests and
-        // two banners for the same goal.
-        // A poll stuck for over 90 s (a request that never answered) must not block the module for ever.
-        if (busy[name] && Date.now() - (busyAt[name] || 0) < 90000) { return; }
-        busy[name] = true; busyAt[name] = Date.now();
-        clearTimeout(timers[name]);
-        try {
-            if (name === 'sport') { pollSport(); }
-            else if (name === 'civ') { pollCiv(!!manual); }
-            else if (name === 'weather') { pollWeather(!!manual); }
-            else { pollNews(!!manual); }
-        } catch (e) {
-            busy[name] = false;
-            addLog(name, 'error', String(e && e.message || e));
-            schedule(name, 120000);
-        }
-    }
-    function kick(name, delay) {
-        clearTimeout(timers[name]);
-        if (!running || (name === 'civ' ? !cfg().civ.enabled : !cfg().modules[name])) { status[name].next = 0; return; }
-        timers[name] = setTimeout(function () { poll(name); }, delay);
-    }
+    // ---- scheduler + sendFile -------------------------------------------------------------------------------------------------
+    // (moved to shared/core.js: schedule, poll, kick and sendFile; the modules register by name)
 
-    function sendFile(res, name, type) {
-        fs.readFile(path.join(__dirname, name), 'utf8', function (err, text) {
-            if (err) { return sendJson(res, 500, { error: name + ' is missing' }); }
-            res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-            res.end(text);
-        });
-    }
     function teams(sport, league, provider, cb) {
         var key = provider + '|' + sport + '|' + league, hit = teamsCache[key];
         if (hit && Date.now() - hit.at < 86400000) { return cb(null, hit.list); }
@@ -2103,9 +1638,8 @@ module.exports = function (ctx) {
 
     return {
         start: function () {
-            running = true; stopped = false;
-            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss(); clearWxBlocks(); clearCivTest();
-            busy = { sport: false, weather: false, news: false, civ: false };
+            core.start();
+            clearWxBlocks(); clearCivTest();
             loadHistory();
             loadCivSeen();
             loadWeatherWarned();
@@ -2113,27 +1647,19 @@ module.exports = function (ctx) {
             // Restore the ids already warned before a restart/TV reboot.
             var saved = rawCfg().nextNotified || {}, wk;
             for (wk in saved) { if (saved.hasOwnProperty(wk)) { nextWarned[wk] = true; } }
-            refreshApi();
-            clearInterval(soundTimer);
-            soundTimer = setInterval(refreshApi, 600000);
             kick('sport', 3000); kick('civ', 5000); kick('weather', 8000); kick('news', 13000);
         },
         stop: function () {
-            running = false; stopped = true;
-            // Nothing queued before shutdown may be delivered later.
-            bannerQueue.length = 0; sendTimes.length = 0; clearAlertDelays(); clearSceneDismiss(); clearWxBlocks(); clearCivTest();
-            clearInterval(soundTimer); soundTimer = null;
-            clearTimeout(bannerTimer); bannerTimer = null;
-            Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
-            busy = { sport: false, weather: false, news: false, civ: false };
+            core.stop();
+            clearWxBlocks(); clearCivTest();
             persistHistory(true);
             newsApi.clear(); civSeen = {}; civBase = {}; civAlerts = []; resetSport();
         },
         status: function () {
             expireLines();
-            var s = status.sport, hk = Object.keys(providerHealth), hs = [], i, h;
+            var s = status.sport, ph = core.health(), hk = Object.keys(ph), hs = [], i, h;
             for (i = 0; i < hk.length; i++) {
-                h = providerHealth[hk[i]];
+                h = ph[hk[i]];
                 hs.push(hk[i] + ':' + (h.fails ? ('fail/' + h.fails) : 'ok'));
             }
             return {
@@ -2154,7 +1680,7 @@ module.exports = function (ctx) {
             return { rows: rows.slice(0, 7), note: c.lang === 'pt' ? 'Acoes rapidas' : 'Quick actions', choosable: true };
         },
         cardSelect: function (rowId) {
-            if (!running) { return { ok: false, note: 'offline' }; }
+            if (!core.isRunning()) { return { ok: false, note: 'offline' }; }
             var names = { 'check-sport': 'sport', 'check-weather': 'weather', 'check-news': 'news', 'check-civ': 'civ' };
             if (names[rowId]) { poll(names[rowId], true); return { ok: true }; }
             return { ok: false, note: 'unknown action' };
@@ -2166,12 +1692,12 @@ module.exports = function (ctx) {
             else { qi = String(sub || '').indexOf('?'); if (qi >= 0) { qs = String(sub).slice(qi + 1); } }
             sub = String(sub || '').split('?')[0].replace(/^\/+|\/+$/g, '');
             if (sub === 'ui' && req.method === 'GET') { sendFile(res, 'ui.html', 'text/html; charset=utf-8'); return true; }
-            if (sub === 'clearlog' && req.method === 'POST') { log.length = 0; sendJson(res, 200, { ok: true }); return true; }
+            if (sub === 'clearlog' && req.method === 'POST') { core.clearLog(); sendJson(res, 200, { ok: true }); return true; }
             if (sub === 'state' && req.method === 'GET') {
                 expireLines();
                 sendJson(res, 200, { config: publicCfg(), status: status, watches: watchStatus, next: nextList(), civ: civAlerts,
-                    lastSent: lastSent,
-                    notify: { queued: bannerQueue.length, sentMinute: sendTimes.length }, health: providerHealth, log: log });
+                    lastSent: core.lastSent(),
+                    notify: { queued: core.queued(), sentMinute: core.sentMinute() }, health: core.health(), log: core.log() });
                 return true;
             }
             // Public endpoint for widgets / a mini-site. Unlike /state it carries no config,
@@ -2182,8 +1708,8 @@ module.exports = function (ctx) {
                     version: VERSION, at: Date.now(), historyAt: historyAt,
                     status: status, watches: watchStatus, next: nextList(),
                     civ: civAlerts, last: publicLast(),
-                    notify: { queued: bannerQueue.length, sentMinute: sendTimes.length }, health: providerHealth,
-                    log: log.slice(0, 10)
+                    notify: { queued: core.queued(), sentMinute: core.sentMinute() }, health: core.health(),
+                    log: core.log().slice(0, 10)
                 });
                 return true;
             }

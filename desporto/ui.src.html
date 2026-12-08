@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Desporto</title>
+<style>
+{{PANEL_CORE_CSS}}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="head-id">
+    <div class="logo">&#9917;</div>
+    <div class="head-text"><h1 data-t="title">Desporto</h1><div class="head-lead" data-t="lead">Alerts on the TV, sent through the Notification Center.</div></div>
+    <span class="ver" id="ver"></span>
+    <span class="chip" id="chip-link" hidden></span>
+  </div>
+  <div class="lang" role="group" aria-label="Language"><button type="button" id="l-en" aria-pressed="true" aria-label="English">EN</button><button type="button" id="l-pt" aria-pressed="false" aria-label="Portugu&#234;s">PT</button></div>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Sections">
+  <button type="button" id="tabbtn-setup" role="tab" aria-selected="true" aria-controls="tab-setup" data-tab="settings" class="on" data-t="tabSettings">Settings</button>
+  <button type="button" id="tabbtn-sport" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-sport" data-tab="sport" data-t="tabFootball">Football</button>
+  <button type="button" id="tabbtn-tech" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-tech" data-tab="system" data-t="tabSystem">System</button>
+</div>
+<!-- ============ SETTINGS ============ -->
+<div class="tab on" id="tab-setup" role="tabpanel" aria-labelledby="tabbtn-setup">
+  <div class="appcols">
+  <div class="stack col1">
+    <div class="card wide full">
+      <details class="sec" open>
+        <summary data-t="generalCard">General</summary>
+        <div class="modgrid">
+          <div class="setting"><label for="m-sport" id="m-sport-name" data-t="sport">Sport</label><label class="switch"><input type="checkbox" role="switch" id="m-sport" aria-labelledby="m-sport-name"><span aria-hidden="true"></span></label></div>
+        </div>
+      </details>
+      <div class="msg" id="save-state" aria-live="polite"></div>
+    </div>
+
+  </div>
+  
+  </div>
+</div>
+
+<!-- ============ FOOTBALL ============ -->
+<div class="tab" id="tab-sport" role="tabpanel" aria-labelledby="tabbtn-sport" hidden>
+  <div class="layout">
+  <div class="pairgrid pairrow">
+    <div class="card wide activecard paircard">
+      <div class="pairwrap">
+        <div class="pairpart"><h4 class="pairtitle"><svg class="ptic" role="img" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-tt="checkCard"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span data-t="checkCard">Queue</span></h4><div class="msg lastmsg" id="chk-sport" aria-live="polite">-</div></div>
+        <div class="pairpart"><h4 class="pairtitle"><svg class="ptic" role="img" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-tt="lastMsg"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg><span data-t="lastMsg">Casted</span></h4><div class="msg lastmsg" id="last-sport" aria-live="polite">-</div></div>
+      </div>
+    </div>
+    <button type="button" class="iconbtn cardgear cardtest" data-tk="goal" data-tt="test"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+    <button type="button" class="iconbtn cardgear" id="sport-set-open" data-tt="sportSettings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="appcols">
+  <div class="stack col1">
+    <div class="card wide full">
+      <details class="sec" open>
+        <summary data-t="clubs">Clubs</summary>
+        <div id="clubs"></div>
+        <div class="msg" id="add-msg" aria-live="polite"></div>
+      </details>
+    </div>
+
+  </div>
+  <div class="stack col2">
+  </div>
+  </div>
+  </div>
+</div>
+
+<!-- ============ SYSTEM ============ -->
+<div class="tab" id="tab-tech" role="tabpanel" aria-labelledby="tabbtn-tech" hidden>
+  <div class="card wide">
+    <details class="sec" open>
+      <summary data-t="techApi">API and examples</summary>
+      <div class="table-wrap"><table class="api"><thead><tr><th data-t="thRoute">Route</th><th data-t="thUse">Use</th></tr></thead><tbody>
+        <tr><td>GET /api/last</td><td data-t="routeLast">Public state, no key</td></tr>
+        <tr><td>POST /api/teams</td><td>Team list</td></tr>
+        <tr><td>POST /api/keycheck</td><td>Validate the API-Football key</td></tr>
+        <tr><td>POST /api/test</td><td data-t="routeTest">Send one test banner</td></tr>
+        <tr><td>POST /api/poll</td><td data-t="routePoll">Check one module now</td></tr>
+        <tr><td>POST /api/clearlog</td><td data-t="routeClear">Empty the log</td></tr>
+      </tbody></table></div>
+      <pre id="api-help" class="small"></pre>
+    </details>
+  </div>
+</div>
+
+
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="sport-pop" class="popup" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sport-pop-title">
+    <div class="dhead"><h2 id="sport-pop-title" data-t="sportSettings">Football settings</h2><button type="button" class="g" id="sport-pop-close" data-t="close">Close</button></div>
+    <h3 class="pophead" data-t="nextWarn">Warn before kick-off</h3>
+        <div class="setting"><label for="f-next-enabled" id="f-next-enabled-name" data-t="nextWarn">Warn before kick-off</label><label class="switch"><input type="checkbox" role="switch" id="f-next-enabled" aria-labelledby="f-next-enabled-name"><span aria-hidden="true"></span></label></div>
+        <label class="f" for="f-next-minutes" data-t="minutesBefore">Minutes before</label>
+        <select id="f-next-minutes"><option value="0">0</option><option value="15">15</option><option value="30">30</option><option value="60">60</option></select>
+        
+      
+    <h3 class="pophead" data-t="provider">Provider</h3>
+        <label class="f" for="f-provider" data-t="provider">Provider</label>
+        <select id="f-provider"></select>
+        <label class="f" for="apikey" data-t="apikey">API-Football key (TV only)</label>
+        <input type="text" id="apikey" autocomplete="off" placeholder="...">
+        <div class="row"><button type="button" class="g" id="savekey" data-t="savekey">Save key</button><button type="button" class="g" id="checkkey" data-t="checkkey">Check key</button></div>
+        <div class="msg" id="keymsg" aria-live="polite"></div>
+      
+    <h3 class="pophead" data-t="styleCard">Banner style</h3>
+          <div class="field"><label for="f-mode" data-t="mode">Mode</label><select id="f-mode"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="f-goalsec" data-t="seconds">Banner (s)</label><input type="range" id="f-goalsec" min="0" max="60"><b id="f-goalsecv"></b></div>
+          <div class="field"><label for="f-goal-layout" data-t="goalLayout">Goal layout</label>
+              <select id="f-goal-layout">
+                <option value="bar" data-t="goalBar">Bar</option>
+                <option value="corner" data-t="goalCorner">Corner</option>
+                <option value="bottom" data-t="goalBottom">Bottom bar</option>
+              </select>
+          </div>
+          <div class="small" data-t="goalLayoutNote">Without scene support the normal banner is used.</div>
+          <div class="field"><label for="f-sound" data-t="sound">Sound</label><select id="f-sound"><option value="" data-t="ncDefault">Notification Center default</option></select></div>
+          <div class="dur"><label for="f-volume" data-t="volume">Volume</label><input type="range" id="f-volume" min="0" max="100" step="5"><b id="f-volumev"></b></div>
+        
+  </div>
+</div>
+
+<div id="club-pop" class="popup" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="club-pop-title" style="width:min(720px,100%)">
+    <div class="dhead"><h2 id="club-pop-title" data-t="addClub">Add club</h2><span><button type="button" class="x" id="club-pop-rm" hidden>Remove</button> <button type="button" class="g" id="club-pop-close" data-t="close">Close</button></span></div>
+    <div class="picker">
+      <div class="leagues" id="club-leagues" role="listbox"></div>
+      <div>
+        <label class="f" for="club-search" data-t="search">Search</label>
+        <input type="text" id="club-search" autocomplete="off">
+        <div class="teams" id="club-teams"></div>
+        <div class="msg" id="pick-msg" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+{{PANEL_CORE_JS}}
+  // ---- Desporto (Shard A) translations and icons ------------------------------------------------------
+  (function () {
+    var TS = {
+      en: {
+        title:"Desporto", tabSport:"Sport", tabFootball:"Football", sport:"Sport", sportSettings:"Football settings",
+        clubs:"Clubs", league:"League", team:"Team", addClub:"Add club",
+        alerts:"Alerts", a_goal:"Goal",
+        a_card:"Cards (both teams)", a_sub:"Substitutions (my club)", a_var:"Goal disallowed",
+        a_pen:"Penalty awarded", a_penMiss:"Penalty missed or saved",
+        a_start:"Kick-off", a_half:"Half-time", a_end:"Full time",
+        alertdelay:"Match alert delay (s)", noDelay:"Now", provider:"Provider",
+        sceneLayout:"Goal layout", goalLayout:"Goal layout", goalBar:"Bar", goalCorner:"Corner", goalBottom:"Bottom bar",
+        goalLayoutNote:"Without scene support the normal banner is used.",
+        apikey:"API-Football key (TV only)", savekey:"Save key", checkkey:"Check key",
+        remove:"Remove", noClub:"No club", noClubs:"No clubs yet: add one below.",
+        addClubSlot:"+ Add club", change:"Change", chooseTeam:"Choose", search:"Search", clubExists:"Club already added.",
+        noTeams:"No team list for this league.",
+        keyok:"Key OK - remaining today: ", keynone:"No key saved yet.", keyset:"A key is saved.",
+        onlysoccer:"API-Football works for football only.",
+        compsTitle:"Competitions",
+        nextWarn:"Warn before kick-off", minutesBefore:"Minutes before",
+        maxClubs:"Maximum ",
+        clubAlertsTitle:"Alerts for this club", custom:"custom", inherited:"inherited (global)", useGlobal:"Use global",
+        previewSport:"Goals and match events use the style chosen in Settings.", previewHelpSport:"The selected club decides the crest, the name and which alerts are shown; style is in Settings."
+      },
+      pt: {
+        title:"Desporto", tabSport:"Desporto", tabFootball:"Futebol", sport:"Desporto", sportSettings:"Defini\u00E7\u00F5es do futebol",
+        clubs:"Clubes", league:"Liga", team:"Equipa", addClub:"Adicionar clube",
+        alerts:"Alertas", a_goal:"Golo",
+        a_card:"Cart\u00F5es (ambas as equipas)", a_sub:"Substitui\u00E7\u00F5es (meu clube)", a_var:"Golo anulado",
+        a_pen:"Penalty marcado", a_penMiss:"Penalty falhado ou defendido",
+        a_start:"In\u00EDcio do jogo", a_half:"Intervalo", a_end:"Fim do jogo",
+        alertdelay:"Atraso dos alertas de jogo (s)", noDelay:"Imediato", provider:"Fornecedor",
+        sceneLayout:"Layout de golo", goalLayout:"Layout de golo", goalBar:"Barra", goalCorner:"Canto", goalBottom:"Barra em baixo",
+        goalLayoutNote:"Sem suporte a cenas, \u00E9 usado o banner normal.",
+        apikey:"Chave API-Football (s\u00F3 na TV)", savekey:"Guardar chave", checkkey:"Testar chave",
+        remove:"Remover", noClub:"Nenhum", noClubs:"Ainda sem clubes: adicione abaixo.",
+        addClubSlot:"+ Adicionar clube", change:"Alterar", chooseTeam:"Escolher", search:"Pesquisar", clubExists:"Clube j\u00E1 adicionado.",
+        noTeams:"Sem lista de equipas para esta liga.",
+        keyok:"Chave v\u00E1lida - restantes hoje: ", keynone:"Ainda sem chave.", keyset:"H\u00E1 uma chave guardada.",
+        onlysoccer:"A API-Football s\u00F3 funciona para futebol.",
+        compsTitle:"Competi\u00E7\u00F5es",
+        nextWarn:"Avisar antes do jogo", minutesBefore:"Minutos antes",
+        maxClubs:"M\u00E1ximo ",
+        clubAlertsTitle:"Alertas deste clube", custom:"personalizados", inherited:"herdados (globais)", useGlobal:"Herdar globais",
+        previewSport:"Os golos e os eventos do jogo usam o estilo escolhido em Defini\u00E7\u00F5es.", previewHelpSport:"O clube escolhido decide o emblema, o nome e os alertas mostrados; o estilo est\u00E1 em Defini\u00E7\u00F5es."
+      }
+    };
+    var k;
+    for (k in TS.en) { if (TS.en.hasOwnProperty(k)) { T.en[k] = TS.en[k]; } }
+    for (k in TS.pt) { if (TS.pt.hasOwnProperty(k)) { T.pt[k] = TS.pt[k]; } }
+  })();
+  ICON.clubs = "<circle cx=\"9\" cy=\"9\" r=\"3\"/><circle cx=\"17\" cy=\"10\" r=\"2.5\"/><path d=\"M3 20c0-3 2.7-5 6-5s6 2 6 5M15 16c3 0 6 1.5 6 4\"/>";
+
+  var clubs = [];
+  var CLUB_ALERTS = [
+    ["goal","a_goal"], ["start","a_start"], ["half","a_half"], ["end","a_end"],
+    ["card","a_card"], ["sub","a_sub"], ["varNo","a_var"], ["penalty","a_pen"], ["penMiss","a_penMiss"]
+  ];
+  function effAlerts(cl) { return cl.alerts || (cfg && cfg.football && cfg.football.alerts) || {}; }
+
+  // ---- lists ---------------------------------------------------------------------------------------------------------------
+  function compsFor(league) {
+    var c = null, i, out = [], country = "";
+    for (i = 0; i < cfg.comps.length; i++) { if (cfg.comps[i].id === league) { c = cfg.comps[i]; } }
+    country = c ? c.country : "";
+    for (i = 0; i < cfg.comps.length; i++) {
+      if (cfg.comps[i].country === country || cfg.comps[i].country === "eu") { out.push(cfg.comps[i]); }
+    }
+    return out;
+  }
+  function tcell(id, label, checked, attrs, cid) {
+    return '<td class="c" data-id="' + esc(cid) + '"><label class="switch"><input type="checkbox" role="switch" id="' + id + '" ' + attrs + ' aria-label="' + esc(label) + '"' + (checked ? " checked" : "") + '><span aria-hidden="true"></span></label></td>';
+  }
+  var OFFCELL = '<td class="c off"><label class="switch"><input type="checkbox" role="switch" disabled aria-disabled="true"><span aria-hidden="true"></span></label></td>';
+  var IC_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+  var IC_ADD = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function slotCard(i, cl, lgName) {
+    var act = cl ? "slot-edit" : "slot-add", ic = cl ? IC_EDIT : IC_ADD, nm = cl ? cl.name : "N/A", lg = cl ? (lgName || "-") : "-", ttl = cl ? tr("change") : tr("addClubSlot");
+    return '<button type="button" class="slotline' + (cl ? "" : " na") + '" data-act="' + act + '" data-slot="' + i + '" title="' + esc(ttl) + '" aria-label="' + esc(ttl + ": " + nm) + '">' +
+      '<span class="slotic">' + ic + '</span><span class="slottxt"><b>' + esc(nm) + "</b><small>" + esc(lg) + "</small></span></button>";
+  }
+  function renderClubs() {
+    var box = $("clubs"), i, j, k, html, r, c, al, aid, SLOTS = 3, order = [], names = {}, cl, cs, has, lg = (cfg && cfg.clubLeagues) || [], lo;
+    html = '<div class="clubtblwrap"><table class="clubtbl"><thead><tr><th scope="col" class="corner"></th>';
+    for (i = 0; i < SLOTS; i++) {
+      cl = clubs[i]; lo = "";
+      for (j = 0; j < lg.length; j++) { if (cl && cl.league === lg[j].id) { lo = lg[j].name; } }
+      html += '<th scope="col" class="slotcol">' + slotCard(i, cl, lo) + "</th>";
+    }
+    html += "</tr></thead><tbody>";
+    for (r = 0; r < CLUB_ALERTS.length; r++) {
+      al = CLUB_ALERTS[r];
+      html += '<tr><th scope="row">' + esc(tr(al[1])) + "</th>";
+      for (c = 0; c < SLOTS; c++) {
+        if (!clubs[c]) { html += OFFCELL; continue; }
+        aid = "cal-" + esc(clubs[c].id) + "-" + r;
+        html += tcell(aid, tr(al[1]) + " - " + clubs[c].name, effAlerts(clubs[c])[al[0]], 'data-cal="' + esc(clubs[c].id) + '" data-key="' + al[0] + '"', clubs[c].id);
+      }
+      html += "</tr>";
+    }
+    for (i = 0; i < clubs.length && i < SLOTS; i++) {
+      cs = compsFor(clubs[i].league);
+      for (k = 0; k < cs.length; k++) { if (!names[cs[k].id]) { names[cs[k].id] = cs[k].name; order.push(cs[k].id); } }
+    }
+    html += '<tr class="sep comp"><th scope="colgroup" colspan="' + (SLOTS + 1) + '">' + esc(tr("compsTitle")) + "</th></tr>";
+    for (k = 0; k < order.length; k++) {
+      html += '<tr><th scope="row">' + esc(names[order[k]]) + "</th>";
+      for (i = 0; i < SLOTS; i++) {
+        cl = clubs[i]; has = false;
+        if (cl) { cs = compsFor(cl.league); for (j = 0; j < cs.length; j++) { if (cs[j].id === order[k]) { has = true; } } }
+        html += has ? tcell("cmp-" + esc(cl.id) + "-" + k, names[order[k]] + " - " + cl.name, cl.comps.indexOf(order[k]) >= 0, 'data-comp="' + esc(order[k]) + '"', cl.id) : OFFCELL;
+      }
+      html += "</tr>";
+    }
+    box.innerHTML = html + "</tbody></table></div>";
+  }
+  // Club picker: leagues on the left, team search on the right. Choosing a team creates the club
+  // exactly as the old column picker did (alerts off, competitions from the league).
+  var pickSlot = -1, pickLeague = "", pickTeams = [];
+  function pickMsg(s, cls) { note("pick-msg", s, cls); }
+  function renderPickLeagues() {
+    var lg = (cfg && cfg.clubLeagues) || [], html = "", i;
+    for (i = 0; i < lg.length; i++) {
+      html += '<button type="button" role="option" class="leaguebtn' + (lg[i].id === pickLeague ? " on" : "") +
+        '" data-act="pick-league" data-league="' + esc(lg[i].id) + '" aria-selected="' + (lg[i].id === pickLeague ? "true" : "false") + '">' + esc(lg[i].name) + "</button>";
+    }
+    $("club-leagues").innerHTML = html;
+  }
+  function loadPickTeams() {
+    var box = $("club-teams");
+    pickTeams = [];
+    box.innerHTML = '<div class="msg">' + esc(tr("loading")) + "</div>";
+    api("teams", { sport: "soccer", league: pickLeague, provider: $("f-provider").value }).then(function (d) {
+      pickTeams = (d && d.teams) || [];
+      renderPickTeams();
+    }).catch(function (e) {
+      pickTeams = [];
+      box.innerHTML = '<div class="msg err">' + esc(tr("err") + e.message) + "</div>";
+    });
+  }
+  function renderPickTeams() {
+    var box = $("club-teams"), q = String($("club-search").value || "").toLowerCase().replace(/^\s+|\s+$/g, ""), html = "", i, t, n = 0;
+    for (i = 0; i < pickTeams.length; i++) {
+      t = pickTeams[i];
+      if (!t || !t.name) { continue; }
+      if (q && String(t.name).toLowerCase().indexOf(q) < 0) { continue; }
+      n++;
+      html += '<div class="teamrow"><span>' + esc(t.name) + '</span><button type="button" class="g" data-act="pick-team" data-team="' + esc(t.id) + '">' + esc(tr("chooseTeam")) + "</button></div>";
+    }
+    if (!n) { html = '<div class="msg">' + esc(tr("noTeams")) + "</div>"; }
+    box.innerHTML = html;
+  }
+  function openClubPop(slot) {
+    var cl = clubs[slot], lg = (cfg && cfg.clubLeagues) || [];
+    pickSlot = slot;
+    pickLeague = (cl && cl.league) ? cl.league : (pickLeague || (lg[0] ? lg[0].id : ""));
+    $("club-search").value = "";
+    $("club-search").setAttribute("placeholder", tr("search"));
+    $("club-leagues").setAttribute("aria-label", tr("league"));
+    $("club-teams").setAttribute("aria-label", tr("team"));
+    pickMsg("");
+    $("club-pop-rm").hidden = !cl; $("club-pop-rm").textContent = tr("remove");
+    renderPickLeagues();
+    $("club-pop").hidden = false;
+    $("club-pop-close").focus();
+    loadPickTeams();
+  }
+  function closeClubPop() { $("club-pop").hidden = true; }
+  function chooseTeam(team) {
+    var id = String(team == null ? "" : team), i, name = "", fresh = {}, ak, cl;
+    if (!id) { return; }
+    for (i = 0; i < pickTeams.length; i++) { if (String(pickTeams[i].id) === id) { name = pickTeams[i].name; } }
+    if (!name) { return; }
+    for (i = 0; i < clubs.length; i++) { if (String(clubs[i].id) === id && i !== pickSlot) { pickMsg(tr("clubExists"), "err"); return; } }
+    for (ak in cfg.football.alerts) { if (cfg.football.alerts.hasOwnProperty(ak)) { fresh[ak] = false; } }
+    cl = { id: id, name: name, league: pickLeague, comps: compsFor(pickLeague).map(function (c) { return c.id; }), news: false, alerts: fresh };
+    if (clubs[pickSlot]) { clubs[pickSlot] = cl; } else { clubs.push(cl); }
+    closeClubPop();
+    renderClubs();
+    save().then(function () { say(tr("saved") + " (" + name + ")", "ok"); }, function (er) { say(tr("err") + er.message, "err"); });
+  }
+  $("club-search").addEventListener("input", function () { renderPickTeams(); });
+  $("club-pop-close").addEventListener("click", closeClubPop);
+  $("club-pop-rm").addEventListener("click", function () {
+    if (!clubs[pickSlot]) { return; }
+    clubs.splice(pickSlot, 1); closeClubPop(); renderClubs();
+    save().then(function () { say(tr("saved"), "ok"); }, function (er) { say(tr("err") + er.message, "err"); });
+  });
+  $("club-pop").addEventListener("click", function (e) { if (e.target === this) { closeClubPop(); } });
+  document.addEventListener("keydown", function (e) { if ((e.key === "Escape" || e.keyCode === 27) && !$("club-pop").hidden) { closeClubPop(); } });
+
+  // ---- fill -----------------------------------------------------------------------------------------------------------------
+  function fill() {
+    var c = cfg;
+    $("ver").textContent = c.version ? "v" + c.version : "";
+    $("m-sport").checked = !!c.modules.sport;
+    fillSel($("f-provider"), c.providers, c.football.provider);
+    fillMode($("f-mode"), c.football.mode);
+    fillSound($("f-sound"), c.football.sound);
+    range("f-goalsec", c.football.goalSeconds); range("f-volume", c.football.volume);
+    $("f-goal-layout").value = c.football.goalLayout || "bar";
+    var slcard = $("scene-layout-card");
+    if (slcard) { slcard.hidden = c.scene === false; }
+    $("f-next-enabled").checked = !!(c.football.nextGame && c.football.nextGame.enabled);
+    $("f-next-minutes").value = String((c.football.nextGame && c.football.nextGame.minutes) || 0);
+    clubs = JSON.parse(JSON.stringify(c.football.clubs || []));
+    renderClubs();
+    applyTabVisibility();
+    dirty = false;
+  }
+  // ---- save -----------------------------------------------------------------------------------------------------------------
+  function body() {
+    var fb = (cfg && cfg.football && cfg.football.alerts) || {};
+    return {
+      modules: { sport: $("m-sport").checked },
+      football: {
+        provider: $("f-provider").value, clubs: clubs,
+        alerts: { goal: fb.goal, card: fb.card, sub: fb.sub, varNo: fb.varNo, penalty: fb.penalty, penMiss: fb.penMiss, start: fb.start, half: fb.half, end: fb.end },
+        goalSeconds: parseInt($("f-goalsec").value, 10),
+        alertDelay: 0, goalLayout: $("f-goal-layout").value,
+        sound: $("f-sound").value, mode: $("f-mode").value, volume: parseInt($("f-volume").value, 10),
+        nextGame: { enabled: $("f-next-enabled").checked, minutes: parseInt($("f-next-minutes").value, 10) }
+      }
+    };
+  }
+  function save(forTest) {
+    return api("config", body()).then(function () {
+      dirty = false; lastSaveAt = Date.now(); updateSaveState(); return state();
+    });
+  }
+  function saveOnly(btn) {
+    act(btn, save().then(function () { btn.className = btn.className.replace(/ fail| done/g, "") + " done"; say(tr("saved"), "ok"); }));
+  }
+  // Test sends what is on screen: save first, otherwise a style just picked is ignored.
+  function test(kind) {
+    return save(true).then(function () {
+      return api("test", { kind: kind });
+    }).then(function () {
+      return new Promise(function (r) { setTimeout(r, 900); }).then(state);
+    });
+  }
+  function state() {
+    return api("state").then(function (d) {
+      var first = !cfg;
+      cfg = d.config; lastState = d; linkOK = true; linkFailed = false;
+      if (cfg.version) { $("ver").textContent = "v" + cfg.version; }
+      if (first && cfg.lang && cfg.lang !== lang) { lang = cfg.lang; document.documentElement.lang = lang; applyText(); }
+      if (first || !dirty) { fill(); }
+      $("api-help").textContent = lang === "pt"
+        ? "Estado publico (sem chaves):\n  curl http://<TV-IP>:8099/plugins/match-alerts/api/last\n\nRotas:\n  GET  /api/state     estado completo (painel)\n  GET  /api/last      vista publica\n  POST /api/teams     lista de equipas {sport,league,provider}\n  POST /api/keycheck  valida a chave API-Football\n  POST /api/test      {kind:goal|against|card|sub|var|penalty|penMiss|start|half|end|next}\n  POST /api/poll      {module:sport}\n  POST /api/clearlog  esvazia o registo\n\nNota: o Vetro recusa pedidos com Origin de outro site; use um script na TV ou localhost."
+        : "Public state (no keys):\n  curl http://<TV-IP>:8099/plugins/match-alerts/api/last\n\nRoutes:\n  GET  /api/state     full state (panel only)\n  GET  /api/last      public read-only view\n  POST /api/teams     team list {sport,league,provider}\n  POST /api/keycheck  validate the API-Football key\n  POST /api/test      {kind:goal|against|card|sub|var|penalty|penMiss|start|half|end|next}\n  POST /api/poll      {module:sport}\n  POST /api/clearlog  empties the log\n\nNote: Vetro refuses requests with an Origin from another site; use a script on the TV or localhost.";
+      paintPreview();
+      updateSaveState();
+    });
+  }
+
+  // ---- language --------------------------------------------------------------------------------------------------------------
+  function setLang(l) {
+    lang = l; document.documentElement.lang = l; applyText();
+    updateSaveState();
+    if (!dirty) { fill(); }
+    api("config", { lang: l }).catch(function () {});
+  }
+  $("l-en").addEventListener("click", function () { setLang("en"); });
+  $("l-pt").addEventListener("click", function () { setLang("pt"); });
+
+  // Any edit marks the form dirty so the 20 s refresh does not overwrite it.
+  document.body.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT") && t.id !== "club-search") {
+      dirty = true; updateSaveState();
+      if (t.id && t.id.indexOf("v") < 0 && $(t.id + "v")) {
+        $(t.id + "v").textContent = t.value === "0" ? tr("ncDefault") : t.value;
+      }
+    }
+  }, true);
+  document.body.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT")) { dirty = true; updateSaveState(); }
+    if (t && t.id === "m-sport") { applyTabVisibility(); }
+    if (t && t.getAttribute("data-comp")) {
+      var card = t.parentNode;
+      while (card && !card.getAttribute("data-id")) { card = card.parentNode; }
+      if (card) {
+        var cid2 = card.getAttribute("data-id"), comp = t.getAttribute("data-comp"), k;
+        for (k = 0; k < clubs.length; k++) {
+          if (clubs[k].id === cid2) {
+            var ix = clubs[k].comps.indexOf(comp);
+            if (t.checked && ix < 0) { clubs[k].comps.push(comp); }
+            if (!t.checked && ix >= 0) { clubs[k].comps.splice(ix, 1); }
+          }
+        }
+      }
+    }
+    if (t && t.getAttribute("data-cal")) {
+      var card3 = t.parentNode;
+      while (card3 && !card3.getAttribute("data-id")) { card3 = card3.parentNode; }
+      if (card3) {
+        var cid4 = card3.getAttribute("data-id"), key = t.getAttribute("data-key"), cl4;
+        for (var ci = 0; ci < clubs.length; ci++) {
+          if (clubs[ci].id === cid4) {
+            cl4 = clubs[ci];
+            if (!cl4.alerts) {
+              var eff = effAlerts(cl4), ea = {};
+              for (var ek in eff) { if (eff.hasOwnProperty(ek)) { ea[ek] = eff[ek]; } }
+              cl4.alerts = ea;
+            }
+            cl4.alerts[key] = t.checked;
+          }
+        }
+        renderClubs();
+        save().catch(function (err) { say(tr("err") + err.message, "err"); });
+      }
+    }
+  }, true);
+
+  // Club slots: add/edit open the picker, pick-league/pick-team create the club.
+  document.body.addEventListener("click", function (e) {
+    var t = e.target, a, slot;
+    while (t && t !== document.body && !(t.getAttribute && t.getAttribute("data-act"))) { t = t.parentNode; }
+    a = (t && t.getAttribute) ? t.getAttribute("data-act") : "";
+    if (a === "slot-add" || a === "slot-edit") {
+      openClubPop(parseInt(t.getAttribute("data-slot"), 10));
+    } else if (a === "slot-rm") {
+      slot = parseInt(t.getAttribute("data-slot"), 10);
+      if (!clubs[slot]) { return; }
+      clubs.splice(slot, 1); renderClubs();
+      save().then(function () { say(tr("saved"), "ok"); }, function (er) { say(tr("err") + er.message, "err"); });
+    } else if (a === "pick-league") {
+      pickLeague = t.getAttribute("data-league");
+      renderPickLeagues(); loadPickTeams();
+    } else if (a === "pick-team") {
+      chooseTeam(t.getAttribute("data-team"));
+    }
+  });
+
+  var setTimer = null;
+  $("tab-setup").addEventListener("change", function () { clearTimeout(setTimer); setTimer = setTimeout(function () { save(true).then(function () { say(tr("saved"), "ok"); }, function () {}); }, 700); });
+  (function () { var ib = document.querySelectorAll("[data-tt]"), q; for (q = 0; q < ib.length; q++) { ib[q].setAttribute("title", tr(ib[q].getAttribute("data-tt"))); ib[q].setAttribute("aria-label", tr(ib[q].getAttribute("data-tt"))); } }());
+  $("sport-set-open").addEventListener("click", function () { $("sport-pop").hidden = false; $("sport-pop-close").focus(); });
+  function closeSportPop() { $("sport-pop").hidden = true; $("sport-set-open").focus(); }
+  $("sport-pop-close").addEventListener("click", closeSportPop);
+  $("sport-pop").addEventListener("click", function (e) { if (e.target === this) { closeSportPop(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sport-pop").hidden) { closeSportPop(); } });
+  var sportTimer = null;
+  $("sport-pop").addEventListener("change", function (e) { if (e.target.id === "apikey") { return; } clearTimeout(sportTimer); sportTimer = setTimeout(function () { save().then(function () { say(tr("saved"), "ok"); }, function () {}); }, 700); });
+
+  document.body.addEventListener("click", function (e) {
+    var t = e.target;
+    while (t && t !== document.body && !(t.className && String(t.className).indexOf("cardtest") >= 0)) { t = t.parentNode; }
+    if (!t || t === document.body || t.disabled) { return; }
+    t.disabled = true; t.style.opacity = ".5";
+    test(t.getAttribute("data-tk")).then(function () { t.className += " done"; }, function (er) { say(tr("err") + er.message, "err"); })
+      .then(function () { t.disabled = false; t.style.opacity = ""; });
+  });
+  $("savekey").addEventListener("click", function () {
+    act(this, api("config", { apiKey: $("apikey").value }).then(function () {
+      $("apikey").value = ""; note("keymsg", tr("keyset"), "ok"); return state();
+    }));
+  });
+  $("checkkey").addEventListener("click", function () {
+    act(this, api("keycheck", {}).then(function (d) {
+      $("keymsg").textContent = tr("keyok") + d.remaining + " (" + (d.plan || "-") + ")";
+    }).catch(function (e) { $("keymsg").textContent = tr("err") + e.message; }));
+  });
+
+  sectionIcons();
+  markGroups();
+  applyText();
+  updateSaveState();
+  state().catch(function (e) {
+    linkOK = false; linkFailed = true; updateHeader(); say(tr("err") + e.message, "err");
+  });
+  setInterval(function () {
+    state().catch(function () { linkOK = false; linkFailed = true; updateHeader(); });
+  }, 20000);
+})();
+</script>
+</body>
+</html>

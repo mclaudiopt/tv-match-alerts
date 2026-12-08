@@ -2,7 +2,16 @@
 // Lightweight ES5 gate for the shipped Node code (the TV runs Node 4.4). The published catalog
 // runs a full ES5 parser; this catches accidental ES6+ syntax before pack/install locally.
 var fs = require('fs'), path = require('path');
-var files = ['index.js', 'scenes.js', 'wxscene.js', 'civscene.js', 'newsscene.js', 'news.js', 'providers/espn.js', 'providers/af.js'];
+// One list per Shard; the shared library is checked in both (each Shard ships its own copy). The
+// root files are the old monolithic Shard, kept as reference.
+var sharedFiles = ['shared/core.js', 'shared/scenes.js'];
+var rootFiles = ['index.js', 'scenes.js', 'wxscene.js', 'civscene.js', 'newsscene.js', 'news.js', 'providers/espn.js', 'providers/af.js'];
+var desportoFiles = ['desporto/index.js', 'desporto/providers/espn.js', 'desporto/providers/af.js'].concat(sharedFiles);
+var newsFiles = ['news/index.js', 'news/news.js', 'news/newsscene.js', 'news/civscene.js', 'news/wxscene.js'].concat(sharedFiles);
+var files = [];
+[rootFiles, desportoFiles, newsFiles].forEach(function (list) {
+    list.forEach(function (f) { if (files.indexOf(f) < 0) { files.push(f); } });
+});
 var root = path.join(__dirname, '..');
 
 function strip(src) {

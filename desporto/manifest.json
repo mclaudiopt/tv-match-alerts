@@ -1,0 +1,12 @@
+{
+  "id": "match-alerts",
+  "apiVersion": 1,
+  "name": "Desporto",
+  "version": "1.0.0",
+  "description": "Football (ESPN / API-Football): goals, cards, substitutions and the next-fixture warning as banners and scenes on Samsung TVs via the Notification Center.",
+  "author": "mclaudiopt",
+  "permissions": [],
+  "main": "index.js",
+  "ui": { "label": "Desporto" },
+  "controlCenter": { "label": "Desporto" }
+}
