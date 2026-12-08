@@ -7,7 +7,7 @@ var fs = require('fs'), path = require('path');
 var sharedFiles = ['shared/core.js', 'shared/scenes.js'];
 var rootFiles = ['index.js', 'scenes.js', 'wxscene.js', 'civscene.js', 'newsscene.js', 'news.js', 'providers/espn.js', 'providers/af.js'];
 var desportoFiles = ['desporto/index.js', 'desporto/providers/espn.js', 'desporto/providers/af.js'].concat(sharedFiles);
-var newsFiles = ['news/index.js', 'news/news.js', 'news/newsscene.js', 'news/civscene.js', 'news/wxscene.js'].concat(sharedFiles);
+var newsFiles = ['news/index.js', 'news/news.js', 'news/newsscene.js', 'news/logos.js', 'news/civscene.js', 'news/wxscene.js'].concat(sharedFiles);
 var files = [];
 [rootFiles, desportoFiles, newsFiles].forEach(function (list) {
     list.forEach(function (f) { if (files.indexOf(f) < 0) { files.push(f); } });

@@ -8,6 +8,9 @@ module.exports = function (env) {
     var banner = env.banner, addLog = env.addLog, cfg = env.cfg;
     var status = env.status, schedule = env.schedule, persistHistory = env.persistHistory;
     var hasScene = env.hasScene, newsscene = env.newsscene;
+    // Feed id -> a public logo URL, or '' when the feed has none (see logos.js). Injected by the
+    // Shard; a test that builds this module directly without it simply gets no logos.
+    var logoUrl = typeof env.logoUrl === 'function' ? env.logoUrl : function () { return ''; };
     var newsSeen = {};             // feed id -> last seen item keys (persisted by the Shard)
     var NEWS_MAX_AGE = 3600000, lineDate = 0;
     // Published at most an hour ago; a headline without a readable date is not recent.
@@ -52,18 +55,24 @@ module.exports = function (env) {
             function fire() {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
                 var msg = cutWord(item.title, 200);
+                // The feed's logo, when the Shard knows one: the scene draws it on the left and the
+                // notify body carries it in "image" for the hub to fetch. No logo = today's look.
+                var logo = logoUrl(feed.id);
                 // Like the weather and the civil protection: a corner scene when the hub offers it and
                 // the user did not choose the Samsung banner or the full screen on purpose. The text
                 // banner above stays the fallback for an old hub, a refused scene or a failed build.
                 var sc = null;
                 if (hasScene() && (!c.news.mode || c.news.mode === 'glass' || c.news.mode === 'overlay')) {
-                    sc = newsscene.build({ title: item.title, source: feed.name, date: item.date },
+                    sc = newsscene.build({ title: item.title, source: feed.name, date: item.date, logo: logo },
                         { hold: hold, key: feed.id, lang: c.lang, size: c.news.textSize });
                     if (!sc.ok) { addLog('news', 'scene', 'scene not sent: ' + sc.error); sc = null; }
                 }
                 banner(feed.name, msg, 'info', E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
+                        // Only sent when the feed has a logo; an empty value is dropped by the sender,
+                        // so every other feed keeps exactly the same body and replace key as before.
+                        image: logo,
                         scene: sc ? { ok: true, body: sc.body } : null,
                         // An automatic poll keeps the next headline back until this scene has finished
                         // its hold (hold + 1 s). A manual "Check now" shows what it fetched at once.

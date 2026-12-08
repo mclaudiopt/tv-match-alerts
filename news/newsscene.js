@@ -12,12 +12,18 @@ var COL = { bg: '0b1832', bg2: '173560', white: 'ffffff', dim: 'b9c8de', line: '
 var PALETTE = ['e74c3c', 'e67e22', 'f1c40f', '2ecc71', '1abc9c', '4aa3df', '9b59b6', 'e84393'];
 var WORDS = { en: { now: 'now', min: 'min ago', h: 'h ago' }, pt: { now: 'agora', min: 'min', h: 'h' } };
 // Headline text size. Normal is the current look (34 px, 62 px lines, about 35 characters per
-// line); large is the older, bigger headline (40 px, 72 px lines) whose line width W-36 folds
-// words at about 30 characters per line, still with the hyphen. The card stays 720 wide.
+// line); large is the older, bigger headline (40 px, 72 px lines, about 30 characters per line),
+// still with the hyphen. The card stays 720 wide. The characters per line are not fixed here:
+// build() derives them from the real text column width, so a logo on the left reflows the
+// headline into the narrower column instead of cutting each line with an ellipsis.
 var SIZES = {
-    normal: { text: 34, line: 62, head: 35 },
-    large: { text: 40, line: 72, head: 30 }
+    normal: { text: 34, line: 62 },
+    large: { text: 40, line: 72 }
 };
+// Optional source logo: a big square inside the card, on the left, with the text column moved to
+// its right (never over the logo). 104 px is readable from across the room and close to the EPG
+// card's 132 px logo, but it leaves room for the three headline lines on a 720 px card.
+var LOGO = 104, LOGO_PAD = 18, LOGO_GAP = 18;
 
 function R(v) { return Math.round(v); }
 function sourceColor(name) {
@@ -103,7 +109,8 @@ function lines(text, max, n) {
     }
     return out;
 }
-// item: { title: the whole headline, source: the feed name, at: publication time in ms, or date: a parseable date }
+// item: { title: the whole headline, source: the feed name, at: publication time in ms, or date: a
+//         parseable date, logo: an optional http/https logo URL (at most 290 characters) }
 // o: { hold: seconds (3-300), key: replace-key suffix, lang: 'pt' | 'en', size: 'normal' | 'large' }
 // Returns { ok: true, body: { scene, lane, replace, ttl }, bytes, elements } or { ok: false, error }.
 function build(item, o) {
@@ -113,17 +120,28 @@ function build(item, o) {
     var lang = o.lang === 'pt' ? 'pt' : 'en';
     var at = typeof it.at === 'number' ? it.at : (Date.parse(String(it.date || '')) || 0);
     var S = SIZES[o.size] || SIZES.normal;
-    var els = [], ls, i, hold, scene, r, key;
+    // A logo is only drawn when it is a usable address: the hub fetches the notify body's "image"
+    // field at draw time, so an invalid one would leave the img blank.
+    var logo = /^https?:\/\//.test(String(it.logo || '')) && String(it.logo).length <= 290 ? String(it.logo) : '';
+    var els = [], ls, i, hold, scene, r, key, x0, colW, headMax;
     if (!title) { return { ok: false, error: 'no headline' }; }
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
+    // The text column: the whole card width without a logo, to the right of the logo with one.
+    if (logo) { x0 = LOGO_PAD + LOGO + LOGO_GAP; colW = W - x0 - LOGO_PAD; }
+    else { x0 = LOGO_PAD; colW = W - 2 * LOGO_PAD; }
+    // Characters per headline line follow the real column width, so the narrower column with a
+    // logo reflows the text (the full-width value is the old ~35/~30, so nothing changes without a logo).
+    headMax = Math.max(1, Math.floor((colW - 6) / (0.56 * S.text)));
     // The dark blue glass card: gradient plate, rounded, with a coloured source dot on top.
     box(els, 0, 0, W, H, COL.bg, 28, COL.bg2);
-    box(els, 18, 24, 16, 16, sourceColor(source), 8);
-    txt(els, 46, 18, W - 46 - 148, 32, COL.white, 26, source, 'l');
+    // The logo is an img whose src is the notify body's "image" field, centred on the card's left.
+    if (logo) { els.push({ t: 'img', x: LOGO_PAD, y: R((H - LOGO) / 2), w: LOGO, h: LOGO, src: 'image' }); }
+    box(els, x0, 24, 16, 16, sourceColor(source), 8);
+    txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
     txt(els, W - 148, 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
-    box(els, 18, 62, W - 36, 3, COL.line, 1);
-    ls = lines(title, S.head, 3);
-    for (i = 0; i < ls.length; i++) { txt(els, 18, 78 + i * S.line, W - 36, S.line, COL.white, S.text, ls[i], 'l'); }
+    box(els, x0, 62, colW, 3, COL.line, 1);
+    ls = lines(title, headMax, 3);
+    for (i = 0; i < ls.length; i++) { txt(els, x0, 78 + i * S.line, colW, S.line, COL.white, S.text, ls[i], 'l'); }
     for (i = 0; i < els.length; i++) {
         els[i].until = hold - 0.8;
         els[i].anim = { t: 'slide', from: 'r', d: 0.45, dist: 400, out: true };

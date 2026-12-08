@@ -49,7 +49,7 @@ $shards = @{
         folder = "news"
         id     = "news-alerts"
         stage  = "build\stage-news"
-        files  = @("index.js", "news.js", "newsscene.js", "civscene.js", "wxscene.js", "ui.html", "manifest.json", "README.md", "LICENSE")
+        files  = @("index.js", "news.js", "newsscene.js", "logos.js", "civscene.js", "wxscene.js", "ui.html", "manifest.json", "README.md", "LICENSE")
     }
 }
 # News (Shard B, the new id) is built and installed first: it must already be on the TV before the

@@ -154,6 +154,7 @@ module.exports = function (ctx) {
         refreshApi = core.refreshApi, clearSceneDismiss = core.clearSceneDismiss, sendFile = core.sendFile;
 
     var newsscene = require('./newsscene');
+    var logos = require('./logos');
     var newsApi = require('./news')({
         getUrl: getUrl, clean: clean, cutWord: cutWord, stripTags: stripTags, byId: byId,
         FEEDS: FEEDS, MAX_FEEDS: MAX_FEEDS,
@@ -161,7 +162,8 @@ module.exports = function (ctx) {
         cfg: cfg, status: status, schedule: schedule, persistHistory: persistHistory,
         isRunning: core.isRunning,
         hasScene: core.hasScene,
-        newsscene: newsscene
+        newsscene: newsscene,
+        logoUrl: logos.logoUrl
     });
     // Pure ES5 scene builder: it never sends anything and holds no state. Only used when the hub
     // advertises the feature; an invalid scene is dropped and the normal banner goes out instead.
