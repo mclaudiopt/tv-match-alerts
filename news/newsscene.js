@@ -7,6 +7,7 @@
 var scenes = require('../shared/scenes');
 var W = 720, H = 360;
 var COL = { bg: '0b1832', bg2: '173560', white: 'ffffff', dim: 'b9c8de', line: '2a4a7a' };
+var BREAK = 'e0283c';   // red of the "ULTIMA HORA"/"BREAKING" label
 // A short fixed palette of readable accent colours: one per source, chosen from its name, so the
 // same source keeps the same colour across news items (and is never a random colour).
 var PALETTE = ['e74c3c', 'e67e22', 'f1c40f', '2ecc71', '1abc9c', '4aa3df', '9b59b6', 'e84393'];
@@ -32,6 +33,7 @@ function sourceColor(name) {
     for (i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
     return PALETTE[h % PALETTE.length];
 }
+function breakLabel(lang) { return lang === 'pt' ? 'ULTIMA HORA' : 'BREAKING'; }
 // Age of the headline from its publication time (milliseconds): minutes under an hour, hours above.
 // No readable time (a test headline, for instance) reads "now"/"agora".
 function ageLabel(at, lang) {
@@ -179,6 +181,7 @@ function build(item, o) {
     // field at draw time, so an invalid one would leave the img blank.
     var logo = /^https?:\/\//.test(String(it.logo || '')) && String(it.logo).length <= 290 ? String(it.logo) : '';
     var els = [], ls, i, hold, scene, r, key, x0, colW, headMax, ratio, lh = 0, lw = 0, dy = 0, H2;
+    var breaking = !!it.breaking, blabel = breaking ? breakLabel(lang) : '', blw = blabel ? R(textW(blabel, 22)) + 16 : 0;
     if (!title) { return { ok: false, error: 'no headline' }; }
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
     // The logo band: width/height ratio of the logo (default square), fitted into 420 x 90.
@@ -197,8 +200,20 @@ function build(item, o) {
     if (logo) { els.push({ t: 'img', x: LOGO_PAD, y: LOGO_PAD, w: lw, h: lh, src: 'image' }); }
     // With a logo the logo says the source: no dot and no name, only the age, level with the logo.
     if (!logo) {
-        box(els, x0, 24, 16, 16, sourceColor(source), 8);
-        txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
+        if (breaking) {
+            // The red label takes the place of the source name (no dot, no name).
+            box(els, x0, 24, blw, 16, BREAK, 8);
+            txtFit(els, x0 + 8, 18, blw - 16, 32, COL.white, 22, blabel, 'l');
+        } else {
+            box(els, x0, 24, 16, 16, sourceColor(source), 8);
+            txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
+        }
+    }
+    // With a logo the label sits on the same line as the logo, to the left of the age.
+    if (breaking && logo) {
+        var by = R(LOGO_PAD + (lh - 32) / 2);
+        box(els, W - 148 - blw - 8, by + 6, blw, 16, BREAK, 8);
+        txtFit(els, W - 148 - blw, by, blw - 8, 32, COL.white, 22, blabel, 'l');
     }
     txt(els, W - 148, logo ? R(LOGO_PAD + (lh - 32) / 2) : 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
     box(els, x0, 62 + dy, colW, 3, COL.line, 1);
@@ -215,4 +230,4 @@ function build(item, o) {
     return { ok: true, body: { scene: r.scene, lane: 'corner', replace: 'news-' + key, ttl: Math.min(3600, hold + 30) },
         elements: r.elements, bytes: r.bytes };
 }
-module.exports = { build: build, lines: lines, linesPx: linesPx, textW: textW, sourceColor: sourceColor, ageLabel: ageLabel };
+module.exports = { build: build, lines: lines, linesPx: linesPx, textW: textW, sourceColor: sourceColor, ageLabel: ageLabel, breakLabel: breakLabel, BREAK: BREAK };

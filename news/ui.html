@@ -347,6 +347,12 @@ table.matrix .switch { min-height:36px; }
         <div class="small" data-t="sourcesNote">Pick as many as you like. Each source keeps its own history.</div>
         <div class="setting"><label for="n-logo" id="n-logo-name" data-t="newsLogo">Show the source logo</label><label class="switch"><input type="checkbox" role="switch" id="n-logo" aria-labelledby="n-logo-name"><span aria-hidden="true"></span></label></div>
         <div class="small" data-t="newsLogoNote">Available for RTP, BBC, Sky, CNN and ESPN</div>
+        <div class="setting"><label for="n-filter" id="n-filter-name" data-t="newsFilter">Ignore summaries and opinion</label><label class="switch"><input type="checkbox" role="switch" id="n-filter" aria-labelledby="n-filter-name"><span aria-hidden="true"></span></label></div>
+        <label class="f" for="n-ignore" data-t="newsIgnore">Words to ignore (one per line)</label>
+        <textarea id="n-ignore" rows="4" style="width:100%;max-width:420px"></textarea>
+        <div class="small" data-t="newsIgnoreNote">A headline containing any of these is not announced.</div>
+        <div class="setting"><label for="n-breaking" id="n-breaking-name" data-t="newsBreaking">Breaking news</label><label class="switch"><input type="checkbox" role="switch" id="n-breaking" aria-labelledby="n-breaking-name"><span aria-hidden="true"></span></label></div>
+        <div class="small" data-t="newsBreakingNote">Urgent alerts: strong words or the same story in several sources.</div>
               </details>
     </div>
   </div>
@@ -813,6 +819,8 @@ table.matrix .switch { min-height:36px; }
         weatherCard:"Weather", place:"Place", interval:"Interval (min)",
         sources:"News sources", sourcesNote:"Pick as many as you like. Each source keeps its own history.",
         newsLogo:"Show the source logo", newsLogoNote:"Available for RTP, BBC, Sky, CNN and ESPN",
+        newsFilter:"Ignore summaries and opinion", newsIgnore:"Words to ignore (one per line)", newsIgnoreNote:"A headline containing any of these is not announced.",
+        newsBreaking:"Breaking news", newsBreakingNote:"Urgent alerts: strong words or the same story in several sources.",
         headlines:"Headlines per source", newsTextSize:"Headline text", textSizeNormal:"Normal", textSizeLarge:"Larger",
         forecastCard:"Forecast",
         chooseOne:"Pick at least one source.",
@@ -838,6 +846,8 @@ table.matrix .switch { min-height:36px; }
         weatherCard:"Tempo", place:"Local", interval:"Intervalo (min)",
         sources:"Fontes de not\u00EDcias", sourcesNote:"Escolha as que quiser. Cada fonte guarda o seu hist\u00F3rico.",
         newsLogo:"Mostrar logo da fonte", newsLogoNote:"Dispon\u00EDvel para RTP, BBC, Sky, CNN e ESPN",
+        newsFilter:"Ignorar resumos e opini\u00E3o", newsIgnore:"Palavras a ignorar (uma por linha)", newsIgnoreNote:"Uma manchete com alguma destas n\u00E3o \u00E9 anunciada.",
+        newsBreaking:"\u00DAltima hora", newsBreakingNote:"Avisos urgentes: palavras fortes ou a mesma not\u00EDcia em v\u00E1rias fontes.",
         headlines:"Manchetes por fonte", newsTextSize:"Tamanho da manchete", textSizeNormal:"Normal", textSizeLarge:"Maior",
         forecastCard:"Previs\u00E3o",
         chooseOne:"Escolha pelo menos uma fonte.",
@@ -945,6 +955,9 @@ table.matrix .switch { min-height:36px; }
     $("n-count").value = String(c.news.count);
     $("n-text-size").value = c.news.textSize === "large" ? "large" : "normal";
     $("n-logo").checked = c.news.logo !== false;
+    $("n-filter").checked = c.news.filter !== false;
+    $("n-breaking").checked = c.news.breaking !== false;
+    $("n-ignore").value = (c.news.ignore || []).join("\n");
     fillSound($("n-sound"), c.news.sound);
     fillMode($("n-mode"), c.news.mode);
 
@@ -1004,7 +1017,10 @@ table.matrix .switch { min-height:36px; }
         feeds: feeds.slice(0), interval: parseInt($("n-interval").value, 10), seconds: parseInt($("n-seconds").value, 10),
         count: parseInt($("n-count").value, 10), sound: $("n-sound").value, mode: $("n-mode").value,
         volume: parseInt($("n-volume").value, 10), textSize: $("n-text-size").value,
-        logo: $("n-logo").checked
+        logo: $("n-logo").checked,
+        filter: $("n-filter").checked,
+        breaking: $("n-breaking").checked,
+        ignore: $("n-ignore").value.split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; })
       }
     };
   }
@@ -1080,7 +1096,7 @@ table.matrix .switch { min-height:36px; }
   // Any edit marks the form dirty so the 20 s refresh does not overwrite it.
   document.body.addEventListener("input", function (e) {
     var t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT") && t.id !== "club-search") {
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") && t.id !== "club-search") {
       dirty = true; updateSaveState();
       if (t.id && t.id.indexOf("v") < 0 && $(t.id + "v")) {
         $(t.id + "v").textContent = t.value === "0" ? tr("ncDefault") : t.value;

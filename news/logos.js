@@ -17,11 +17,19 @@ var LOGO_FILES = {
     bbc: 'united-kingdom/bbc-world-news-uk.png',
     sky: 'united-kingdom/sky-news-uk.png',
     cnn: 'united-states/cnn-us.png',
-    espn: 'united-states/espn-us.png'
+    espn: 'united-states/espn-us.png',
+    cmtv: 'portugal/cmtv-pt.png',
+    // Not in tv-logos: public Wikimedia Commons files, a full https address (PNG, direct, no redirect).
+    observador: 'https://upload.wikimedia.org/wikipedia/commons/c/c1/Observador_logotipo_.png',
+    wsj: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/The_Wall_Street_Journal_Logo.svg/960px-The_Wall_Street_Journal_Logo.svg.png',
+    ap: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Associated_Press_logo_2012.svg/960px-Associated_Press_logo_2012.svg.png',
+    reuters: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Reuters_logo_2024.svg/960px-Reuters_logo_2024.svg.png',
+    gnewspt: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Google_News_icon.svg/960px-Google_News_icon.svg.png'
 };
 // Width / height of each logo file (measured on the real PNGs: 512 x 58, 512 x 376, 512 x 124,
 // 512 x 239, 512 x 127). The scene sizes the logo band from it, so a wide logo is not squeezed.
-var LOGO_RATIO = { rtp: 8.83, bbc: 1.36, sky: 4.13, cnn: 2.14, espn: 4.03 };
+var LOGO_RATIO = { rtp: 8.83, bbc: 1.36, sky: 4.13, cnn: 2.14, espn: 4.03, cmtv: 1.98,
+    observador: 7.82, wsj: 10.75, ap: 0.86, reuters: 3.65, gnewspt: 1.22 };
 function logoRatio(feedId) {
     return Object.prototype.hasOwnProperty.call(LOGO_RATIO, feedId) ? LOGO_RATIO[feedId] : 1;
 }
@@ -29,6 +37,7 @@ function logoRatio(feedId) {
 // hasOwnProperty guard keeps prototype keys ("constructor", "toString" and so on) from matching.
 function logoUrl(feedId) {
     var f = Object.prototype.hasOwnProperty.call(LOGO_FILES, feedId) ? LOGO_FILES[feedId] : '';
-    return f ? LOGO_BASE + f : '';
+    if (!f) { return ''; }
+    return f.indexOf('https://') === 0 ? f : LOGO_BASE + f;
 }
 module.exports = { logoUrl: logoUrl, logoRatio: logoRatio, LOGO_RATIO: LOGO_RATIO, LOGO_BASE: LOGO_BASE, LOGO_FILES: LOGO_FILES };

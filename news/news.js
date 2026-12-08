@@ -1,6 +1,7 @@
 'use strict';
 // News module: public RSS feeds (club news was removed).
 // Plain ES5. The Shard injects the HTTP client, config, status, scheduler and the one notify path.
+var relevance = require('./relevance');
 module.exports = function (env) {
     var getUrl = env.getUrl, clean = env.clean, cutWord = env.cutWord, stripTags = env.stripTags, byId = env.byId;
     var FEEDS = env.FEEDS, MAX_FEEDS = env.MAX_FEEDS;
@@ -13,6 +14,8 @@ module.exports = function (env) {
     var logoUrl = typeof env.logoUrl === 'function' ? env.logoUrl : function () { return ''; };
     var logoRatio = typeof env.logoRatio === 'function' ? env.logoRatio : function () { return 1; };
     var newsSeen = {};             // feed id -> last seen item keys (persisted by the Shard)
+    var recentBuffer = [];         // { feedId, tokens, at } of recent headlines, for cross-feed confirmation
+    var breakingAt = [];           // timestamps of the breaking stories announced in the last hour
     var NEWS_MAX_AGE = 3600000, lineDate = 0;
     // Published at most an hour ago; a headline without a readable date is not recent.
     function ageOf(item) { var at = Date.parse(String(item.date || '')); return at > 0 ? Date.now() - at : Infinity; }
@@ -43,6 +46,32 @@ module.exports = function (env) {
         return out.slice(0, MAX_FEEDS);
     }
 
+    // ---- breaking buffer and filter helpers ----------------------------------------------------------
+    function pruneBuffer(now) {
+        var keep = [], i, r;
+        for (i = 0; i < recentBuffer.length; i++) {
+            r = recentBuffer[i];
+            if (now - r.at <= 2400000) { keep.push(r); }   // last 40 minutes
+        }
+        if (keep.length > 200) { keep = keep.slice(keep.length - 200); }
+        recentBuffer = keep;
+    }
+    function breakingLeft(now) {
+        while (breakingAt.length && now - breakingAt[0] > 3600000) { breakingAt.shift(); }
+        return Math.max(0, 3 - breakingAt.length);
+    }
+    // A headline that matches an ignore entry is not announced but is still marked seen.
+    function isIgnored(item, c) {
+        return c.news.filter !== false && relevance.ignored(item.title, c.news.ignore);
+    }
+    function markSeen(feedId, keys) {
+        var list = newsSeen[feedId] || [], i;
+        for (i = 0; i < keys.length; i++) {
+            if (keys[i] && list.indexOf(keys[i]) < 0) { list.push(keys[i]); }
+        }
+        newsSeen[feedId] = list.slice(-40);
+    }
+
     var NEWS_MAX_PER_POLL = 4, NEWS_MIN_GAP = 1000;
     function sendNews(items, feed, c, budget, cb) {
         var i = 0, sent = 0;
@@ -55,6 +84,8 @@ module.exports = function (env) {
             var hold = c.news.seconds > 0 ? c.news.seconds : 10;
             function fire() {
                 if (env.isRunning && !env.isRunning()) { return cb(sent); }
+                var breaking = !!item.breaking;
+                var lvl = breaking ? 'alert' : 'info';
                 var msg = cutWord(item.title, 200);
                 // The feed's logo, when the Shard knows one and the user kept the switch on (Settings
                 // -> news.logo): the scene draws it on the left and the notify body carries it in
@@ -65,12 +96,13 @@ module.exports = function (env) {
                 // banner above stays the fallback for an old hub, a refused scene or a failed build.
                 var sc = null;
                 if (hasScene() && (!c.news.mode || c.news.mode === 'glass' || c.news.mode === 'overlay')) {
-                    sc = newsscene.build({ title: item.title, source: feed.name, date: item.date, logo: logo, logoRatio: logo ? logoRatio(feed.id) : 1 },
+                    sc = newsscene.build({ title: item.title, source: feed.name, date: item.date, logo: logo, logoRatio: logo ? logoRatio(feed.id) : 1, breaking: breaking },
                         { hold: hold, key: feed.id, lang: c.lang, size: c.news.textSize });
                     if (!sc.ok) { addLog('news', 'scene', 'scene not sent: ' + sc.error); sc = null; }
                 }
-                banner(feed.name, msg, 'info', E.news, c.news.seconds,
+                banner(feed.name, msg, lvl, E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
+                        priority: breaking ? 'high' : '',
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
                         // Only sent when the feed has a logo and the switch is on; an empty value
                         // is dropped by the sender, so a feed without a logo (or with the switch
@@ -92,11 +124,11 @@ module.exports = function (env) {
         }
         step();
     }
-    function fetchFeed(feed, c, manual, budget, cb) {
+    function fetchFeed(feed, c, manual, cb) {
         getUrl(feed.url, {}, false, function (err, xml) {
-            if (err) { addLog('news', 'error', feed.name + ': ' + err); return cb(0); }
-            var all = rssItems(xml, 30), items = all.filter(recent), seen = newsSeen[feed.id], i, fresh = [], keys;
-            if (!all.length) { return cb(0); }
+            if (err) { addLog('news', 'error', feed.name + ': ' + err); return cb([]); }
+            var all = rssItems(xml, 30), items = all.filter(recent), seen = newsSeen[feed.id], i, fresh = [], keys, ignoredKeys = [];
+            if (!all.length) { return cb([]); }
             if (!status.news.line && items.length) { status.news.line = clean(items[0].title, 180); status.news.state = feed.name; lineDate = Date.parse(items[0].date); }
             keys = all.map(function (x) { return x.key; });
             if (!seen) {
@@ -105,27 +137,92 @@ module.exports = function (env) {
                 newsSeen[feed.id] = keys;
                 seen = keys;
                 addLog('news', 'base', feed.name + ': baseline ' + items.length);
-                if (!manual) { return cb(0); }
-                if (items[0]) { fresh.push(items[0]); }
+                if (!manual) { return cb([]); }
+                if (items[0] && !isIgnored(items[0], c)) { fresh.push(items[0]); }
             } else {
                 for (i = 0; i < items.length; i++) {
-                    if (items[i].key && seen.indexOf(items[i].key) < 0) { fresh.push(items[i]); }
+                    if (items[i].key && seen.indexOf(items[i].key) < 0) {
+                        if (isIgnored(items[i], c)) { ignoredKeys.push(items[i].key); }
+                        else { fresh.push(items[i]); }
+                    }
                 }
+            }
+            // An ignored headline is not announced but is still marked as seen (it never reappears).
+            if (ignoredKeys.length) {
+                markSeen(feed.id, ignoredKeys);
+                addLog('news', 'ignore', feed.name + ': ' + ignoredKeys.length + ' ignored');
             }
             if (!fresh.length) {
                 // A test must show something even when nothing changed: fall back to the newest
                 // headline of the feed. Only one banner per test, so it never floods the screen.
-                if (manual && items[0]) { fresh.push(items[0]); }
-                else { return cb(0); }
+                if (manual && items[0] && !isIgnored(items[0], c)) { fresh.push(items[0]); }
+                else { return cb([]); }
             }
-            // One global budget per poll, shared by every feed. Headlines that do
-            // not fit are NOT marked as seen, so they are announced in the next poll instead of
-            // being lost. sendNews spaces them at least one second apart.
-            var take = Math.min(fresh.length, c.news.count, budget.left);
-            var chosen = fresh.slice(0, take);
-            newsSeen[feed.id] = chosen.map(function (x) { return x.key; }).concat(seen).slice(0, 40);
-            sendNews(chosen, feed, c, budget, cb);
+            // "Headlines per source" caps how many of this feed go out in one poll. Headlines that
+            // do not fit the later global budget are NOT marked seen, so they appear next poll.
+            cb(fresh.slice(0, c.news.count));
         });
+    }
+    // Decide which collected headlines are breaking and build the send order: breaking stories
+    // first (at most 3 per hour, the rest as normal news), each breaking story announced once.
+    function planBreaking(pool, c, now) {
+        pruneBuffer(now);
+        var recent = recentBuffer.slice(0), i, e, res, groups = [], assigned = {}, j, b, plan = [], left;
+        // Cross-feed confirmation looks at the buffer plus every headline of this read.
+        for (i = 0; i < pool.length; i++) {
+            recent.push({ feedId: pool[i].feed.id, tokens: pool[i].tokens, at: pool[i].at });
+        }
+        for (i = 0; i < pool.length; i++) {
+            e = pool[i];
+            res = c.news.breaking === false ? { breaking: false, reason: '' } :
+                relevance.isBreaking({ feedId: e.feed.id, title: e.item.title }, recent, now);
+            e.breaking = res.breaking; e.reason = res.reason;
+        }
+        // A breaking story is a group of similar headlines across different feeds; only its first
+        // member is announced, the rest are marked seen.
+        for (i = 0; i < pool.length; i++) {
+            if (assigned[i] || !pool[i].breaking) { continue; }
+            var group = [i];
+            for (j = i + 1; j < pool.length; j++) {
+                if (assigned[j] || !pool[j].breaking) { continue; }
+                if (pool[j].feed.id !== pool[i].feed.id && relevance.similar(pool[i].tokens, pool[j].tokens)) {
+                    group.push(j); assigned[j] = true;
+                }
+            }
+            assigned[i] = true;
+            groups.push(group);
+        }
+        // Announce each breaking group once; beyond 3 per hour a breaking story goes as normal news.
+        left = breakingLeft(now);
+        for (i = 0; i < groups.length; i++) {
+            b = groups[i][0];
+            if (left > 0) { plan.push({ item: pool[b].item, feed: pool[b].feed, breaking: true }); left--; breakingAt.push(now); }
+            else { plan.push({ item: pool[b].item, feed: pool[b].feed, breaking: false }); }
+            for (j = 1; j < groups[i].length; j++) { markSeen(pool[groups[i][j]].feed.id, [pool[groups[i][j]].key]); }
+        }
+        // Every headline not part of a breaking story goes out as normal news.
+        for (i = 0; i < pool.length; i++) {
+            if (!assigned[i]) { plan.push({ item: pool[i].item, feed: pool[i].feed, breaking: false }); }
+        }
+        // Keep this read in the buffer for the next read's cross-feed confirmation.
+        for (i = 0; i < pool.length; i++) {
+            recentBuffer.push({ feedId: pool[i].feed.id, tokens: pool[i].tokens, at: pool[i].at });
+        }
+        pruneBuffer(now);
+        return plan;
+    }
+    function sendPlan(plan, c, budget, cb) {
+        var i = 0, sent = 0;
+        function step() {
+            if (i >= plan.length || budget.left <= 0) { return cb(sent); }
+            var p = plan[i++];
+            p.item.breaking = !!p.breaking;
+            sendNews([p.item], p.feed, c, budget, function (n) {
+                if (n > 0) { markSeen(p.feed.id, [p.item.key]); sent += n; }
+                step();
+            });
+        }
+        step();
     }
     function pollNews(manual) {
         var c = cfg(), list = feedList(c);
@@ -134,20 +231,25 @@ module.exports = function (env) {
         status.news.line = ''; status.news.state = ''; lineDate = 0;   // do not keep the previous source on screen
         status.news.source = list.map(function (f) { return f.name; }).join(', ');
         if (!list.length) { status.news.line = ''; status.news.state = ''; return schedule('news', 300000); }
-        var i = 0, sentDone = false, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0, manual: !!manual };
+        var i = 0, budget = { left: manual ? 1 : NEWS_MAX_PER_POLL, lastAt: 0, manual: !!manual };
+        var pool = [];
         function step() {
-            if (sentDone || i >= list.length) {
-                if (manual && !sentDone) {
-                    // A test must show something: a made-up headline, never an old one.
-                    sentDone = true;
-                    sendNews([{ test: true, title: c.lang === 'pt' ? 'Teste de not\u00EDcias: isto \u00E9 apenas um teste.' : 'News test: this is only a test.' }],
-                        { name: c.lang === 'pt' ? 'Teste' : 'Test' }, c, budget, function () {});
-                }
-                persistHistory(false); return schedule('news', c.news.interval * 60000);
+            if (i >= list.length) {
+                var plan = planBreaking(pool, c, Date.now());
+                return sendPlan(plan, c, budget, function (sent) {
+                    if (manual && !sent) {
+                        // A test must show something: a made-up headline, never an old one.
+                        sendNews([{ test: true, title: c.lang === 'pt' ? 'Teste de not\u00EDcias: isto \u00E9 apenas um teste.' : 'News test: this is only a test.' }],
+                            { name: c.lang === 'pt' ? 'Teste' : 'Test' }, c, budget, function () {});
+                    }
+                    persistHistory(false); return schedule('news', c.news.interval * 60000);
+                });
             }
             var f = list[i++];
-            fetchFeed(f, c, manual, budget, function (n) {
-                if (manual && n > 0) { sentDone = true; }
+            fetchFeed(f, c, manual, function (fresh) {
+                for (var j = 0; j < fresh.length; j++) {
+                    pool.push({ item: fresh[j], feed: f, key: fresh[j].key, tokens: relevance.tokens(fresh[j].title), at: Date.now() });
+                }
                 step();
             });
         }
@@ -159,7 +261,7 @@ module.exports = function (env) {
         load: function (h) { newsSeen = h && typeof h === 'object' ? h : {}; },
         lineDate: function () { return lineDate; },
         seen: function () { return newsSeen; },
-        clear: function () { newsSeen = {}; },
+        clear: function () { newsSeen = {}; recentBuffer = []; breakingAt = []; },
         // Keep the persisted history small: at most 40 seen keys per feed.
         trim: function () {
             var keys = Object.keys(newsSeen), i;

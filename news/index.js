@@ -70,6 +70,7 @@ var FEEDS = [
     { id: 'observador', name: 'Observador (PT)', url: 'https://observador.pt/feed/' },
     { id: 'record', name: 'Record (PT, desporto)', url: 'https://www.record.pt/rss' },
     { id: 'maisfutebol', name: 'Maisfutebol (PT, desporto)', url: 'https://maisfutebol.iol.pt/rss' },
+    { id: 'cmtv', name: 'CMTV (PT)', url: 'https://www.cmjornal.pt/rss' },
     { id: 'bbc', name: 'BBC World (EN)', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
     { id: 'cnn', name: 'CNN (EN)', url: 'http://rss.cnn.com/rss/edition.rss' },
     { id: 'sky', name: 'Sky News (EN)', url: 'https://feeds.skynews.com/feeds/rss/world.xml' },
@@ -93,7 +94,10 @@ var DEFAULTS = {
         proactive: { enabled: true, minutes: 120, rain: true, wind: true, heat: true, storm: true,
             rainPct: 60, windKmh: 50, heatC: 35, stormCode: 95 } },
     news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0, textSize: 'normal',
-        logo: true },   // draw the source logo on the news scene (RTP, BBC, Sky, CNN, ESPN)
+        logo: true, filter: true, breaking: true,
+        // filter drops summaries/opinion headlines (the ignore list); breaking announces urgent
+        // or cross-confirmed stories. The ignore entries are already folded (no accents).
+        ignore: ['as noticias das', 'noticias das', 'resumo', 'opiniao', 'comentario', 'editorial', 'cronica', 'podcast', 'horoscopo', 'agenda'] },
     lang: 'en'
 };
 var TXT = {
@@ -221,6 +225,17 @@ module.exports = function (ctx) {
         }
         return out;
     }
+    // The ignore list: at most 30 entries of at most 40 characters, trimmed, no empties, no dupes.
+    function normIgnore(list, def) {
+        var out = [], i, raw, s;
+        if (!Array.isArray(list)) { list = def; }
+        for (i = 0; i < list.length && out.length < 30; i++) {
+            raw = String(list[i] == null ? '' : list[i]).trim();
+            s = clean(raw, 40);
+            if (s && out.indexOf(s) < 0) { out.push(s); }
+        }
+        return out;
+    }
     function cfg() {
         var r = rawCfg(), d = DEFAULTS, o = {
             lang: r.lang === 'pt' ? 'pt' : 'en',
@@ -307,6 +322,9 @@ module.exports = function (ctx) {
         // Only a boolean switches the logo off; a saved value of any other type (or none at all,
         // which is what an installation from before this option has) keeps the default: on.
         o.news.logo = typeof n.logo === 'boolean' ? n.logo : d.news.logo;
+        o.news.filter = typeof n.filter === 'boolean' ? n.filter : d.news.filter;
+        o.news.breaking = typeof n.breaking === 'boolean' ? n.breaking : d.news.breaking;
+        o.news.ignore = normIgnore(n.ignore, d.news.ignore);
         return o;
     }
     function publicCfg() {
@@ -457,6 +475,12 @@ module.exports = function (ctx) {
         // Like the module switches: only a real boolean is taken, anything else is ignored and the
         // previous value stays (a form that posts "true" as a string cannot switch the logo on).
         if (typeof ne.logo === 'boolean') { c.news.logo = ne.logo; }
+        if (typeof ne.filter === 'boolean') { c.news.filter = ne.filter; }
+        if (typeof ne.breaking === 'boolean') { c.news.breaking = ne.breaking; }
+        if (ne.ignore !== undefined) {
+            if (!Array.isArray(ne.ignore)) { return 'ignore must be a list'; }
+            c.news.ignore = normIgnore(ne.ignore, c.news.ignore);
+        }
         return null;
     }
     // Keep the backward-compatible weather views (place/when/custom) in sync with the two slots.

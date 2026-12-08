@@ -21,7 +21,7 @@ assert.strictEqual(logos.logoUrl('bbc'), BASE + 'united-kingdom/bbc-world-news-u
 assert.strictEqual(logos.logoUrl('sky'), BASE + 'united-kingdom/sky-news-uk.png', 'sky has a logo');
 assert.strictEqual(logos.logoUrl('cnn'), BASE + 'united-states/cnn-us.png', 'cnn has a logo');
 assert.strictEqual(logos.logoUrl('espn'), BASE + 'united-states/espn-us.png', 'espn has a logo');
-['publico', 'observador', 'record', 'maisfutebol', 'nyt', 'wsj', 'reuters', 'ap', 'gnewspt',
+['publico', 'record', 'maisfutebol', 'nyt',
   'constructor', 'toString', 'hasOwnProperty', '__proto__', 'unknown', ''].forEach(function (id) {
   assert.strictEqual(logos.logoUrl(id), '', 'no logo for ' + JSON.stringify(id));
 });
@@ -33,8 +33,12 @@ Object.keys(logos.LOGO_FILES).forEach(function (id) {
   assert(u.length <= 290, 'the logo URL is at most 290 characters: ' + id);
   assert(/\.png$/.test(u), 'the logo is a PNG: ' + id);
 });
-assert.deepStrictEqual(Object.keys(logos.LOGO_FILES).sort(), ['bbc', 'cnn', 'espn', 'rtp', 'sky'],
-  'only the five feeds with a file in the repository are mapped');
+assert.deepStrictEqual(Object.keys(logos.LOGO_FILES).sort(), ['ap', 'bbc', 'cmtv', 'cnn', 'espn', 'gnewspt', 'observador', 'reuters', 'rtp', 'sky', 'wsj'],
+  'only the feeds with a checked public file are mapped');
+assert.strictEqual(logos.logoUrl('cmtv'), BASE + 'portugal/cmtv-pt.png', 'cmtv has a logo');
+Object.keys(logos.LOGO_FILES).forEach(function (id) {
+  assert(typeof logos.LOGO_RATIO[id] === 'number' && logos.LOGO_RATIO[id] > 0.5, 'a measured ratio for ' + id);
+});
 
 // ---- 2) the scene ----------------------------------------------------------------------------
 function els(sc) { return sc.els; }

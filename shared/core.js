@@ -180,37 +180,98 @@ module.exports = function createCore(host) {
     // ---- HTTP -----------------------------------------------------------------------------------------------------------------
     function noteHealth(hostName, ok, err) {
         var h = String(hostName || ''), name = HEALTH_HOSTS[h];
-        if (!name && /news\.google|rtp\.pt|publico\.pt|observador\.pt|record\.pt|maisfutebol\.pt|bbc\.|cnn\.|sky\.|nytimes\.|wsj\.|apnews\.|reuters\./.test(h)) { name = 'rss'; }
+        if (!name && /news\.google|rtp\.pt|publico\.pt|observador\.pt|record\.pt|maisfutebol\.pt|cmjornal\.pt|bbc\.|cnn\.|sky\.|nytimes\.|wsj\.|apnews\.|reuters\./.test(h)) { name = 'rss'; }
         if (!name) { return; }
         var p = providerHealth[name] || (providerHealth[name] = { okAt: 0, failAt: 0, fails: 0, last: '' });
         if (ok) { p.okAt = Date.now(); p.fails = 0; p.last = 'ok'; }
         else { p.failAt = Date.now(); p.fails++; p.last = clean(String(err || 'error'), 120); }
     }
+    // Split "host[:port]" into {host, port}; IPv6 literals are out of scope for these feeds.
+    function hostPort(hp) {
+        var m = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(String(hp || ''));
+        if (!m) { return { host: String(hp || ''), port: 0 }; }
+        return { host: m[1], port: m[2] ? parseInt(m[2], 10) : 0 };
+    }
+    // Decide the charset of a non-JSON body: the Content-Type header first, then the XML declaration
+    // in the first 200 bytes. Latin-1 family is decoded byte-per-byte ('binary', Node 4.4 has no
+    // 'latin1'); everything else is UTF-8.
+    function decodeBody(bufs, contentType) {
+        var body = Buffer.concat(bufs || []);
+        var head = body.slice(0, 200).toString('binary');
+        var charset = '';
+        var m = /charset=["']?([^;"'\s]+)/i.exec(String(contentType || ''));
+        if (m) { charset = m[1].toLowerCase(); }
+        if (!charset) {
+            var xm = /<\?xml[^>]*encoding=["']?([^"'?\s>]+)/i.exec(head);
+            if (xm) { charset = xm[1].toLowerCase(); }
+        }
+        if (charset === 'iso-8859-1' || charset === 'latin1' || charset === 'latin-1' || charset === 'windows-1252') {
+            return body.toString('binary');
+        }
+        return body.toString('utf8');
+    }
+    // Follow up to 3 redirects (cmjornal.pt/rss answers 302). The scheme, host and path can all
+    // change between hops; the original host is still the one noted in the health log.
     function getVia(lib, hostName, p, headers, parse, cb) {
         var done = false, hard = null;
         function end(err, data) { if (!done) { done = true; clearTimeout(hard); noteHealth(hostName, !err, err); cb(err, data); } }
         var h = { 'Accept-Encoding': 'identity', 'User-Agent': 'vetro-tv-alerts' }, k;
         for (k in headers) { if (headers.hasOwnProperty(k)) { h[k] = headers[k]; } }
-        try {
-            var rq = lib.get({ host: hostName, path: p, headers: h, timeout: 12000 }, function (r) {
-                var s = '';
-                r.setEncoding('utf8');
-                r.on('data', function (d) { s += d; if (s.length > MAX_HTTP) { r.destroy(); end('too large'); } });
-                // A connection that dies mid-body used to leave the module without a next poll.
-                r.on('error', function (e) { end(String(e && e.message || e)); });
-                r.on('aborted', function () { end('aborted'); });
-                r.on('end', function () {
-                    if (r.statusCode !== 200) { return end('http ' + r.statusCode); }
-                    if (!parse) { return end(null, s); }
-                    try { end(null, JSON.parse(s)); } catch (e) { end('bad json'); }
+        function resolveUrl(scheme, host, loc) {
+            var s = String(loc || '').trim();
+            if (/^https?:\/\//i.test(s)) { return s; }
+            if (s.charAt(0) === '/') { return scheme + '://' + host + s; }
+            return scheme + '://' + host + '/' + s;
+        }
+        function hop(scheme, lib, host, path, redirects) {
+            var bufs = [], strs = [], len = 0;
+            try {
+                var hp = hostPort(host);
+                var opts = { host: hp.host, path: path, headers: h, timeout: 12000 };
+                if (hp.port) { opts.port = hp.port; }
+                var rq = lib.get(opts, function (r) {
+                    // Collect raw buffers (no setEncoding) so an ISO-8859-1 feed decodes right; a
+                    // mocked response in the tests may emit strings, which are kept too.
+                    r.on('data', function (d) {
+                        if (Buffer.isBuffer(d)) { bufs.push(d); len += d.length; }
+                        else { var s = String(d); strs.push(s); len += s.length; }
+                        if (len > MAX_HTTP) { r.destroy(); end('too large'); }
+                    });
+                    // A connection that dies mid-body used to leave the module without a next poll.
+                    r.on('error', function (e) { end(String(e && e.message || e)); });
+                    r.on('aborted', function () { end('aborted'); });
+                    r.on('end', function () {
+                        var code = r.statusCode || 0;
+                        if (code >= 300 && code < 400 && r.headers && r.headers.location && redirects < 3) {
+                            var target = resolveUrl(scheme, host, String(r.headers.location));
+                            var tm = /^(https?):\/\/([^\/]+)(\/.*)?$/.exec(target);
+                            if (!tm) { return end('bad redirect'); }
+                            var nlib = tm[1] === 'http' ? http : https;
+                            clearTimeout(hard);
+                            return hop(tm[1], nlib, tm[2], tm[3] || '/', redirects + 1);
+                        }
+                        if (code !== 200) { return end('http ' + code); }
+                        var text;
+                        if (strs.length) {
+                            text = strs.join('');
+                            if (bufs.length) { text += Buffer.concat(bufs).toString('utf8'); }
+                        } else if (parse) {
+                            text = Buffer.concat(bufs).toString('utf8');
+                        } else {
+                            text = decodeBody(bufs, r.headers && r.headers['content-type']);
+                        }
+                        if (!parse) { return end(null, text); }
+                        try { end(null, JSON.parse(text)); } catch (e) { end('bad json'); }
+                    });
                 });
-            });
-            rq.on('error', function (e) { end(String(e && e.message || e)); });
-            rq.on('timeout', function () { rq.destroy(); end('timeout'); });
-            // The `timeout` option is ignored by Node 4 (old TVs): without these a stalled request kept busy[] set forever.
-            if (rq.setTimeout) { rq.setTimeout(12000); }
-            hard = setTimeout(function () { if (!done) { try { rq.destroy(); } catch (e2) { } end('timeout'); } }, 20000);
-        } catch (e) { end('request failed'); }
+                rq.on('error', function (e) { end(String(e && e.message || e)); });
+                rq.on('timeout', function () { rq.destroy(); end('timeout'); });
+                // The `timeout` option is ignored by Node 4 (old TVs): without these a stalled request kept busy[] set forever.
+                if (rq.setTimeout) { rq.setTimeout(12000); }
+                hard = setTimeout(function () { if (!done) { try { rq.destroy(); } catch (e2) { } end('timeout'); } }, 20000);
+            } catch (e) { end('request failed'); }
+        }
+        hop(lib === http ? 'http' : 'https', lib, hostName, p, 0);
     }
     // Some feeds (CNN) are only served over plain HTTP; pick the module from the URL scheme.
     function getUrl(url, headers, parse, cb) {
