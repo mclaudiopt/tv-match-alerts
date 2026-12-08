@@ -65,7 +65,7 @@ headlineEls(rl.body.scene).forEach(function (e) {
 // A square logo is capped at 90 px high and a wide one keeps its shape.
 var sq = images(news.build({ title: item.title, source: item.source, at: at, logo: logo, logoRatio: 1 }, { hold: 10, key: 'x' }).body.scene)[0];
 assert(sq.w === 90 && sq.h === 90, 'a square logo is 90 x 90');
-assert.strictEqual(rl.body.scene.area.h, 360 + im[0].h + 14, 'the card grows by the logo band');
+assert.strictEqual(rl.body.scene.area.h, 360 + im[0].h + 12 - 44, 'the card grows by the logo band (it replaces the 44 px header row)');
 // The card keeps the same plate and colours as before.
 assert.strictEqual(rl.body.scene.area.w, 720, 'the card stays 720 wide');
 assert(rl.body.scene.els.some(function (e) { return e.t === 'box' && e.c === '0b1832' && e.c2 === '173560'; }),
@@ -193,6 +193,14 @@ async function pollFeed(feed, mode) {
   assert(!got3[0].scene, 'banner mode sends no scene');
   assert.strictEqual(got3[0].image, logos.logoUrl('rtp'), 'the banner body keeps the logo image');
   assert.strictEqual(got3[0].mode, 'banner', 'banner mode is kept in the body');
+
+  // With a logo the source name and its colour dot are not drawn (the logo says the source); without one they stay.
+  var withL = news.build({ title: item.title, source: item.source, at: at, logo: logo, logoRatio: 8.83 }, { hold: 10, key: 'rtp' }).body.scene.els;
+  var noL = news.build({ title: item.title, source: item.source, at: at }, { hold: 10, key: 'rtp' }).body.scene.els;
+  function hasSrc(es) { return es.some(function (e) { return e.t === 'text' && e.v === item.source; }); }
+  function hasDot(es) { return es.some(function (e) { return e.t === 'box' && e.w === 16 && e.h === 16; }); }
+  assert(!hasSrc(withL) && !hasDot(withL), 'with a logo there is no source name and no dot');
+  assert(hasSrc(noL) && hasDot(noL), 'without a logo the source name and dot stay');
 
   console.log('\nALL GOOD');
 })().catch(function (e) { console.error(e.stack || e.message); process.exit(1); });

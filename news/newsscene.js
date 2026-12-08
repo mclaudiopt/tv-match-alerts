@@ -24,7 +24,7 @@ var SIZES = {
 // feed logos are wide, 512 x 58 up to 512 x 376), so a wide logo is not squeezed into a square.
 // The band is at most 420 x 90 px; the card grows by the band height and the rest is drawn lower,
 // so the headline keeps the full card width and its three lines whatever the logo.
-var LOGO_MAXW = 420, LOGO_MAXH = 90, LOGO_PAD = 18, LOGO_BELOW = 14;
+var LOGO_MAXW = 420, LOGO_MAXH = 90, LOGO_PAD = 18, LOGO_BELOW = 12;
 
 function R(v) { return Math.round(v); }
 function sourceColor(name) {
@@ -56,6 +56,60 @@ function txt(els, x, y, w, h, c, s, v, al) {
     var t = String(v === undefined || v === null || v === '' ? '-' : v);
     var max = Math.max(1, Math.floor((w - 6) / (0.56 * s)));
     els.push({ t: 'text', x: R(x), y: R(y), w: R(w), h: R(h), c: c, s: s, v: (t.length > max ? t.slice(0, max - 1) + '\u2026' : t).slice(0, 64), al: al || 'l' });
+}
+// Width of a text in pixels, from a width per character (em fractions of a common sans-serif),
+// so a line can use the whole column instead of a fixed character count with a wide safety margin.
+function charW(ch) {
+    if ("il.,;:'!| ".indexOf(ch) >= 0) { return 0.27; }
+    if (("tfI()[]-/" + String.fromCharCode(34, 8211, 183)).indexOf(ch) >= 0) { return 0.34; }
+    if (ch === 'r') { return 0.37; }
+    if (ch === 'm' || ch === 'w') { return 0.80; }
+    if (ch === 'M' || ch === 'W') { return 0.90; }
+    if (ch >= '0' && ch <= '9') { return 0.56; }
+    if (ch >= 'A' && ch <= 'Z') { return 0.66; }
+    return 0.53;
+}
+function textW(t, size) {
+    var w = 0, i;
+    for (i = 0; i < t.length; i++) { w += charW(t.charAt(i)); }
+    return w * size;
+}
+// Like lines(), but the limit is a width in pixels at the given type size.
+function linesPx(text, widthPx, n, size) {
+    var words = String(text || '').replace(/\s+/g, ' ').trim().split(' ');
+    var out = [], cur = '', truncated = false, i, word, k, keep, cand, last;
+    function fits(t) { return textW(t, size) <= widthPx; }
+    for (i = 0; i < words.length && !truncated; i++) {
+        word = words[i];
+        while (word) {
+            if (out.length >= n) { truncated = true; break; }
+            cand = cur ? cur + ' ' + word : word;
+            if (fits(cand)) { cur = cand; word = ''; break; }
+            // Hyphenate: the longest start of the word that still fits, 4+ letters on each side.
+            keep = 0;
+            for (k = word.length - 4; k >= 4; k--) {
+                if (fits((cur ? cur + ' ' : '') + word.slice(0, k) + '-')) { keep = k; break; }
+            }
+            if (keep >= 4) { cur = (cur ? cur + ' ' : '') + word.slice(0, keep) + '-'; word = word.slice(keep); }
+            else if (cur) { out.push(cur); cur = ''; }
+            else { cur = word; word = ''; }   // too short to hyphenate: whole, the hub cuts it if needed
+            if (cur && !word) { break; }
+            if (keep >= 4) { out.push(cur); cur = ''; }
+        }
+    }
+    if (out.length < n && cur) { out.push(cur); }
+    else if (cur && out.length >= n) { truncated = true; }
+    if (out.length > n) { out.length = n; }
+    if (truncated && out.length) {
+        last = out[out.length - 1];
+        while (last.length > 1 && !fits(last + '\u2026')) { last = last.slice(0, -1); }
+        out[out.length - 1] = last + '\u2026';
+    }
+    return out;
+}
+// A text element that is not cut by a character count: it is already measured in pixels.
+function txtFit(els, x, y, w, h, c, s, v, al) {
+    els.push({ t: 'text', x: R(x), y: R(y), w: R(w), h: R(h), c: c, s: s, v: String(v || '-').slice(0, 64), al: al || 'l' });
 }
 // Words are folded into at most 'n' lines of 'max' characters. A word that does not fit in the
 // space left on a line is broken with a hyphen (at least four letters on each side) instead of
@@ -130,7 +184,7 @@ function build(item, o) {
     // The logo band: width/height ratio of the logo (default square), fitted into 420 x 90.
     if (logo) {
         ratio = typeof it.logoRatio === 'number' && it.logoRatio >= 0.5 && it.logoRatio <= 12 ? it.logoRatio : 1;
-        lh = Math.min(LOGO_MAXH, R(LOGO_MAXW / ratio)); lw = Math.min(LOGO_MAXW, R(lh * ratio)); dy = lh + LOGO_BELOW;
+        lh = Math.min(LOGO_MAXH, R(LOGO_MAXW / ratio)); lw = Math.min(LOGO_MAXW, R(lh * ratio)); dy = lh + LOGO_BELOW - 44;   // the logo replaces the 44 px header row (dot and source name)
     }
     H2 = H + dy;
     x0 = LOGO_PAD; colW = W - 2 * LOGO_PAD;
@@ -141,12 +195,15 @@ function build(item, o) {
     box(els, 0, 0, W, H2, COL.bg, 28, COL.bg2);
     // The logo is an img whose src is the notify body's "image" field, in the band at the top.
     if (logo) { els.push({ t: 'img', x: LOGO_PAD, y: LOGO_PAD, w: lw, h: lh, src: 'image' }); }
-    box(els, x0, 24 + dy, 16, 16, sourceColor(source), 8);
-    txt(els, x0 + 28, 18 + dy, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
-    txt(els, W - 148, 18 + dy, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
+    // With a logo the logo says the source: no dot and no name, only the age, level with the logo.
+    if (!logo) {
+        box(els, x0, 24, 16, 16, sourceColor(source), 8);
+        txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
+    }
+    txt(els, W - 148, logo ? R(LOGO_PAD + (lh - 32) / 2) : 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
     box(els, x0, 62 + dy, colW, 3, COL.line, 1);
-    ls = lines(title, headMax, 3);
-    for (i = 0; i < ls.length; i++) { txt(els, x0, 78 + dy + i * S.line, colW, S.line, COL.white, S.text, ls[i], 'l'); }
+    ls = linesPx(title, colW - 6, 3, S.text);
+    for (i = 0; i < ls.length; i++) { txtFit(els, x0, 78 + dy + i * S.line, colW, S.line, COL.white, S.text, ls[i], 'l'); }
     for (i = 0; i < els.length; i++) {
         els[i].until = hold - 0.8;
         els[i].anim = { t: 'slide', from: 'r', d: 0.45, dist: 400, out: true };
@@ -158,4 +215,4 @@ function build(item, o) {
     return { ok: true, body: { scene: r.scene, lane: 'corner', replace: 'news-' + key, ttl: Math.min(3600, hold + 30) },
         elements: r.elements, bytes: r.bytes };
 }
-module.exports = { build: build, lines: lines, sourceColor: sourceColor, ageLabel: ageLabel };
+module.exports = { build: build, lines: lines, linesPx: linesPx, textW: textW, sourceColor: sourceColor, ageLabel: ageLabel };
