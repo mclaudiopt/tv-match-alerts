@@ -21,9 +21,9 @@ var SIZES = {
     large: { text: 40, line: 72 }
 };
 // Optional source logo: a big square inside the card, on the left, with the text column moved to
-// its right (never over the logo). 104 px is readable from across the room and close to the EPG
+// its right (never over the logo). 180 px is readable from across the room and close to the EPG
 // card's 132 px logo, but it leaves room for the three headline lines on a 720 px card.
-var LOGO = 104, LOGO_PAD = 18, LOGO_GAP = 18;
+var LOGO = 180, LOGO_PAD = 18, LOGO_GAP = 18;
 
 function R(v) { return Math.round(v); }
 function sourceColor(name) {

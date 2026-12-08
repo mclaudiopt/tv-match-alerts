@@ -54,7 +54,7 @@ assert(els(rl.body.scene).length <= 12, 'the scene with a logo is within the ani
 var im = images(rl.body.scene);
 assert.strictEqual(im.length, 1, 'the scene with a logo has exactly one image');
 assert.strictEqual(im[0].src, 'image', 'the img source is the notify body image field');
-assert(im[0].w >= 96 && im[0].w <= 120 && im[0].h === im[0].w, 'the logo is a big readable square (' + im[0].w + ' px)');
+assert(im[0].w >= 160 && im[0].w <= 200 && im[0].h === im[0].w, 'the logo is a big readable square (' + im[0].w + ' px)');
 assert(im[0].x >= 18 && im[0].x + im[0].w <= rl.body.scene.area.w, 'the logo is inside the card');
 assert.strictEqual(im[0].y, Math.round((rl.body.scene.area.h - im[0].h) / 2), 'the logo is centred vertically');
 // The text column starts to the right of the logo, so nothing is drawn over it.
