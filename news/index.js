@@ -92,7 +92,8 @@ var DEFAULTS = {
         layout: 'square', show: { now: true, tomorrow: true, hours: true, days: true },
         proactive: { enabled: true, minutes: 120, rain: true, wind: true, heat: true, storm: true,
             rainPct: 60, windKmh: 50, heatC: 35, stormCode: 95 } },
-    news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0, textSize: 'normal' },
+    news: { feeds: ['gnewspt'], interval: 30, seconds: 0, count: 1, sound: '', mode: '', volume: 0, textSize: 'normal',
+        logo: true },   // draw the source logo on the news scene (RTP, BBC, Sky, CNN, ESPN)
     lang: 'en'
 };
 var TXT = {
@@ -163,7 +164,8 @@ module.exports = function (ctx) {
         isRunning: core.isRunning,
         hasScene: core.hasScene,
         newsscene: newsscene,
-        logoUrl: logos.logoUrl
+        logoUrl: logos.logoUrl,
+        logoRatio: logos.logoRatio
     });
     // Pure ES5 scene builder: it never sends anything and holds no state. Only used when the hub
     // advertises the feature; an invalid scene is dropped and the normal banner goes out instead.
@@ -302,6 +304,9 @@ module.exports = function (ctx) {
         o.news.mode = normMode(n.mode, d.news.mode);
         o.news.volume = clamp(n.volume, 0, 100, d.news.volume);
         o.news.textSize = n.textSize === 'large' ? 'large' : 'normal';
+        // Only a boolean switches the logo off; a saved value of any other type (or none at all,
+        // which is what an installation from before this option has) keeps the default: on.
+        o.news.logo = typeof n.logo === 'boolean' ? n.logo : d.news.logo;
         return o;
     }
     function publicCfg() {
@@ -449,6 +454,9 @@ module.exports = function (ctx) {
             if (ne.textSize !== 'normal' && ne.textSize !== 'large') { return 'unknown text size'; }
             c.news.textSize = ne.textSize;
         }
+        // Like the module switches: only a real boolean is taken, anything else is ignored and the
+        // previous value stays (a form that posts "true" as a string cannot switch the logo on).
+        if (typeof ne.logo === 'boolean') { c.news.logo = ne.logo; }
         return null;
     }
     // Keep the backward-compatible weather views (place/when/custom) in sync with the two slots.

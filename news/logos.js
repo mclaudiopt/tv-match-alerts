@@ -19,10 +19,16 @@ var LOGO_FILES = {
     cnn: 'united-states/cnn-us.png',
     espn: 'united-states/espn-us.png'
 };
+// Width / height of each logo file (measured on the real PNGs: 512 x 58, 512 x 376, 512 x 124,
+// 512 x 239, 512 x 127). The scene sizes the logo band from it, so a wide logo is not squeezed.
+var LOGO_RATIO = { rtp: 8.83, bbc: 1.36, sky: 4.13, cnn: 2.14, espn: 4.03 };
+function logoRatio(feedId) {
+    return Object.prototype.hasOwnProperty.call(LOGO_RATIO, feedId) ? LOGO_RATIO[feedId] : 1;
+}
 // The public address of a feed logo, or '' when the Shard has none for that feed id. The
 // hasOwnProperty guard keeps prototype keys ("constructor", "toString" and so on) from matching.
 function logoUrl(feedId) {
     var f = Object.prototype.hasOwnProperty.call(LOGO_FILES, feedId) ? LOGO_FILES[feedId] : '';
     return f ? LOGO_BASE + f : '';
 }
-module.exports = { logoUrl: logoUrl, LOGO_BASE: LOGO_BASE, LOGO_FILES: LOGO_FILES };
+module.exports = { logoUrl: logoUrl, logoRatio: logoRatio, LOGO_RATIO: LOGO_RATIO, LOGO_BASE: LOGO_BASE, LOGO_FILES: LOGO_FILES };

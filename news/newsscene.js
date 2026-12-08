@@ -20,10 +20,11 @@ var SIZES = {
     normal: { text: 34, line: 62 },
     large: { text: 40, line: 72 }
 };
-// Optional source logo: a big square inside the card, on the left, with the text column moved to
-// its right (never over the logo). 180 px is readable from across the room and close to the EPG
-// card's 132 px logo, but it leaves room for the three headline lines on a 720 px card.
-var LOGO = 180, LOGO_PAD = 18, LOGO_GAP = 18;
+// Optional source logo: a band at the top of the card, sized to the real shape of the logo (the
+// feed logos are wide, 512 x 58 up to 512 x 376), so a wide logo is not squeezed into a square.
+// The band is at most 420 x 90 px; the card grows by the band height and the rest is drawn lower,
+// so the headline keeps the full card width and its three lines whatever the logo.
+var LOGO_MAXW = 420, LOGO_MAXH = 90, LOGO_PAD = 18, LOGO_BELOW = 14;
 
 function R(v) { return Math.round(v); }
 function sourceColor(name) {
@@ -123,30 +124,34 @@ function build(item, o) {
     // A logo is only drawn when it is a usable address: the hub fetches the notify body's "image"
     // field at draw time, so an invalid one would leave the img blank.
     var logo = /^https?:\/\//.test(String(it.logo || '')) && String(it.logo).length <= 290 ? String(it.logo) : '';
-    var els = [], ls, i, hold, scene, r, key, x0, colW, headMax;
+    var els = [], ls, i, hold, scene, r, key, x0, colW, headMax, ratio, lh = 0, lw = 0, dy = 0, H2;
     if (!title) { return { ok: false, error: 'no headline' }; }
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
-    // The text column: the whole card width without a logo, to the right of the logo with one.
-    if (logo) { x0 = LOGO_PAD + LOGO + LOGO_GAP; colW = W - x0 - LOGO_PAD; }
-    else { x0 = LOGO_PAD; colW = W - 2 * LOGO_PAD; }
+    // The logo band: width/height ratio of the logo (default square), fitted into 420 x 90.
+    if (logo) {
+        ratio = typeof it.logoRatio === 'number' && it.logoRatio >= 0.5 && it.logoRatio <= 12 ? it.logoRatio : 1;
+        lh = Math.min(LOGO_MAXH, R(LOGO_MAXW / ratio)); lw = Math.min(LOGO_MAXW, R(lh * ratio)); dy = lh + LOGO_BELOW;
+    }
+    H2 = H + dy;
+    x0 = LOGO_PAD; colW = W - 2 * LOGO_PAD;
     // Characters per headline line follow the real column width, so the narrower column with a
     // logo reflows the text (the full-width value is the old ~35/~30, so nothing changes without a logo).
     headMax = Math.max(1, Math.floor((colW - 6) / (0.56 * S.text)));
     // The dark blue glass card: gradient plate, rounded, with a coloured source dot on top.
-    box(els, 0, 0, W, H, COL.bg, 28, COL.bg2);
-    // The logo is an img whose src is the notify body's "image" field, centred on the card's left.
-    if (logo) { els.push({ t: 'img', x: LOGO_PAD, y: R((H - LOGO) / 2), w: LOGO, h: LOGO, src: 'image' }); }
-    box(els, x0, 24, 16, 16, sourceColor(source), 8);
-    txt(els, x0 + 28, 18, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
-    txt(els, W - 148, 18, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
-    box(els, x0, 62, colW, 3, COL.line, 1);
+    box(els, 0, 0, W, H2, COL.bg, 28, COL.bg2);
+    // The logo is an img whose src is the notify body's "image" field, in the band at the top.
+    if (logo) { els.push({ t: 'img', x: LOGO_PAD, y: LOGO_PAD, w: lw, h: lh, src: 'image' }); }
+    box(els, x0, 24 + dy, 16, 16, sourceColor(source), 8);
+    txt(els, x0 + 28, 18 + dy, W - 148 - (x0 + 28), 32, COL.white, 26, source, 'l');
+    txt(els, W - 148, 18 + dy, 130, 32, COL.dim, 20, ageLabel(at, lang), 'r');
+    box(els, x0, 62 + dy, colW, 3, COL.line, 1);
     ls = lines(title, headMax, 3);
-    for (i = 0; i < ls.length; i++) { txt(els, x0, 78 + i * S.line, colW, S.line, COL.white, S.text, ls[i], 'l'); }
+    for (i = 0; i < ls.length; i++) { txt(els, x0, 78 + dy + i * S.line, colW, S.line, COL.white, S.text, ls[i], 'l'); }
     for (i = 0; i < els.length; i++) {
         els[i].until = hold - 0.8;
         els[i].anim = { t: 'slide', from: 'r', d: 0.45, dist: 400, out: true };
     }
-    scene = { v: 1, area: { w: W, h: H, anchor: 'tr' }, opacity: 88, hold: hold, els: els };
+    scene = { v: 1, area: { w: W, h: H2, anchor: 'tr' }, opacity: 88, hold: hold, els: els };
     r = scenes.validate(scene);
     if (!r.ok) { return { ok: false, error: r.error }; }
     key = String(o.key || 'news').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 24) || 'news';

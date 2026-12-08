@@ -44,7 +44,7 @@ var at = Date.now() - 7 * 60000;
 var logo = logos.logoUrl('rtp');
 var item = { title: 'Governo anuncia novas medidas para as famílias portuguesas', source: 'RTP Noticias (PT)', at: at };
 
-var rl = news.build({ title: item.title, source: item.source, at: at, logo: logo }, { hold: 10, key: 'rtp', lang: 'pt' });
+var rl = news.build({ title: item.title, source: item.source, at: at, logo: logo, logoRatio: logos.logoRatio('rtp') }, { hold: 10, key: 'rtp', lang: 'pt' });
 assert(rl.ok, rl.error);
 var v = scenes.validate(rl.body.scene);
 assert(v.ok, 'the scene with a logo passes the strict checker: ' + v.error);
@@ -54,17 +54,20 @@ assert(els(rl.body.scene).length <= 12, 'the scene with a logo is within the ani
 var im = images(rl.body.scene);
 assert.strictEqual(im.length, 1, 'the scene with a logo has exactly one image');
 assert.strictEqual(im[0].src, 'image', 'the img source is the notify body image field');
-assert(im[0].w >= 160 && im[0].w <= 200 && im[0].h === im[0].w, 'the logo is a big readable square (' + im[0].w + ' px)');
+assert(im[0].h <= 90 && im[0].w <= 420 && Math.abs(im[0].w / im[0].h - 8.83) < 0.2, 'the logo band keeps the real shape of the RTP logo (' + im[0].w + 'x' + im[0].h + ')');
 assert(im[0].x >= 18 && im[0].x + im[0].w <= rl.body.scene.area.w, 'the logo is inside the card');
-assert.strictEqual(im[0].y, Math.round((rl.body.scene.area.h - im[0].h) / 2), 'the logo is centred vertically');
-// The text column starts to the right of the logo, so nothing is drawn over it.
+assert.strictEqual(im[0].y, 18, 'the logo band is at the top of the card');
+// The text starts below the logo band and keeps the full card width, so nothing is drawn over it.
 assert(headlineEls(rl.body.scene).length >= 1, 'the headline is on the card');
 headlineEls(rl.body.scene).forEach(function (e) {
-  assert(e.x >= im[0].x + im[0].w, 'the headline starts right of the logo (x ' + e.x + ')');
+  assert(e.y >= im[0].y + im[0].h && e.x === 18, 'the headline starts below the logo (y ' + e.y + ')');
 });
+// A square logo is capped at 90 px high and a wide one keeps its shape.
+var sq = images(news.build({ title: item.title, source: item.source, at: at, logo: logo, logoRatio: 1 }, { hold: 10, key: 'x' }).body.scene)[0];
+assert(sq.w === 90 && sq.h === 90, 'a square logo is 90 x 90');
+assert.strictEqual(rl.body.scene.area.h, 360 + im[0].h + 14, 'the card grows by the logo band');
 // The card keeps the same plate and colours as before.
 assert.strictEqual(rl.body.scene.area.w, 720, 'the card stays 720 wide');
-assert.strictEqual(rl.body.scene.area.h, 360, 'the card stays 360 tall');
 assert(rl.body.scene.els.some(function (e) { return e.t === 'box' && e.c === '0b1832' && e.c2 === '173560'; }),
   'the dark blue gradient plate is unchanged');
 // The scene element itself carries no URL: the address travels in the notify body (item 3).

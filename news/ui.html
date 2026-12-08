@@ -345,6 +345,8 @@ table.matrix .switch { min-height:36px; }
         <summary data-t="sources">News sources</summary>
         <div class="comps" id="feeds"></div>
         <div class="small" data-t="sourcesNote">Pick as many as you like. Each source keeps its own history.</div>
+        <div class="setting"><label for="n-logo" id="n-logo-name" data-t="newsLogo">Show the source logo</label><label class="switch"><input type="checkbox" role="switch" id="n-logo" aria-labelledby="n-logo-name"><span aria-hidden="true"></span></label></div>
+        <div class="small" data-t="newsLogoNote">Available for RTP, BBC, Sky, CNN and ESPN</div>
               </details>
     </div>
   </div>
@@ -810,6 +812,7 @@ table.matrix .switch { min-height:36px; }
         weather:"Weather", news:"News", weatherSettings:"Weather settings", civSettings:"Civil protection settings", newsSettings:"News settings",
         weatherCard:"Weather", place:"Place", interval:"Interval (min)",
         sources:"News sources", sourcesNote:"Pick as many as you like. Each source keeps its own history.",
+        newsLogo:"Show the source logo", newsLogoNote:"Available for RTP, BBC, Sky, CNN and ESPN",
         headlines:"Headlines per source", newsTextSize:"Headline text", textSizeNormal:"Normal", textSizeLarge:"Larger",
         forecastCard:"Forecast",
         chooseOne:"Pick at least one source.",
@@ -834,6 +837,7 @@ table.matrix .switch { min-height:36px; }
         weather:"Tempo", news:"Not\u00EDcias", weatherSettings:"Defini\u00E7\u00F5es da meteo", civSettings:"Defini\u00E7\u00F5es da prote\u00E7\u00E3o civil", newsSettings:"Defini\u00E7\u00F5es de not\u00EDcias",
         weatherCard:"Tempo", place:"Local", interval:"Intervalo (min)",
         sources:"Fontes de not\u00EDcias", sourcesNote:"Escolha as que quiser. Cada fonte guarda o seu hist\u00F3rico.",
+        newsLogo:"Mostrar logo da fonte", newsLogoNote:"Dispon\u00EDvel para RTP, BBC, Sky, CNN e ESPN",
         headlines:"Manchetes por fonte", newsTextSize:"Tamanho da manchete", textSizeNormal:"Normal", textSizeLarge:"Maior",
         forecastCard:"Previs\u00E3o",
         chooseOne:"Escolha pelo menos uma fonte.",
@@ -940,6 +944,7 @@ table.matrix .switch { min-height:36px; }
     range("n-interval", c.news.interval); range("n-seconds", c.news.seconds); range("n-volume", c.news.volume);
     $("n-count").value = String(c.news.count);
     $("n-text-size").value = c.news.textSize === "large" ? "large" : "normal";
+    $("n-logo").checked = c.news.logo !== false;
     fillSound($("n-sound"), c.news.sound);
     fillMode($("n-mode"), c.news.mode);
 
@@ -998,7 +1003,8 @@ table.matrix .switch { min-height:36px; }
       news: {
         feeds: feeds.slice(0), interval: parseInt($("n-interval").value, 10), seconds: parseInt($("n-seconds").value, 10),
         count: parseInt($("n-count").value, 10), sound: $("n-sound").value, mode: $("n-mode").value,
-        volume: parseInt($("n-volume").value, 10), textSize: $("n-text-size").value
+        volume: parseInt($("n-volume").value, 10), textSize: $("n-text-size").value,
+        logo: $("n-logo").checked
       }
     };
   }
