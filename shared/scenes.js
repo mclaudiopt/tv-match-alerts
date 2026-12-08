@@ -111,8 +111,8 @@ function nameSize(name, width, size, min) {
 
 // Scoreboard in a corner, shown for an event: two rows, fixed event clock, club crests, event line.
 function corner(m, o, tm, ev) {
-    var u = scaler(o.size), anchor = o.anchor, boxW = u(430), rowH = u(76), footH = u(52), eventH = u(56);
-    var strip = u(14), logoW = u(76), scoreW = u(96), nameW = boxW - strip - logoW - scoreW;
+    var u = scaler(o.size), anchor = o.anchor, boxW = u(430), rowH = u(92), footH = u(52), eventH = u(56);
+    var strip = u(14), logoW = u(96), scoreW = u(96), nameW = boxW - strip - logoW - scoreW;
     var above = anchor.charAt(0) === 'b', off = ev && above ? eventH : 0;
     var h = 2 * rowH + footH + (ev ? eventH : 0), els = [], i, ry, side;
     var footY = off + 2 * rowH, evY = above ? 0 : footY + footH;
@@ -125,8 +125,8 @@ function corner(m, o, tm, ev) {
         add(els, { t: 'box', x: 0, y: ry, w: strip, h: rowH, c: cols[i], pulse: pulse(ev, side, tm.n) });
         add(els, { t: 'box', x: strip, y: ry, w: logoW, h: rowH, c: COLOR.white });
         add(els, { t: 'box', x: strip + logoW, y: ry, w: nameW, h: rowH, c: COLOR.cell, pulse: pulse(ev, side, tm.n) });
-        crest(els, have[i], srcs[i], cols[i], strip + u(5), ry + u(5), u(66),
-            ev && ev.fx && ev.side === side ? { t: 'pop', at: 0.15, d: 0.7, n: 2, amp: 1.25, lift: u(4) } : undefined);
+        crest(els, have[i], srcs[i], cols[i], strip + u(6), ry + u(4), u(84),
+            ev && ev.fx && ev.side === side ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.35, lift: u(6) } : undefined);
         add(els, { t: 'text', x: strip + logoW, y: ry, w: nameW, h: rowH, c: COLOR.white, s: nameSize(names[i], nameW, u(40), u(24)), v: names[i] });
     }
     add(els, { t: 'box', x: boxW - scoreW, y: off, w: scoreW, h: 2 * rowH, c: COLOR.paper });
@@ -148,7 +148,7 @@ function corner(m, o, tm, ev) {
 
 // Bottom bar: names and crests, result in the middle, event (or status) on a pill above it.
 function bar(m, o, tm, ev) {
-    var boxW = 1800, pillH = 56, barH = 150, scoreW = 280, logoW = 150;
+    var boxW = 1800, pillH = 56, barH = 190, scoreW = 280, logoW = 190;
     var nameW = (boxW - scoreW - 2 * logoW) / 2, sx = nameW + logoW, pillW = 560, px = (boxW - pillW) / 2;
     var els = [], tx = m.images.image3 ? px + 56 : px + 8, fx = !!(ev && ev.fx && ev.side);
     add(els, { t: 'box', x: 0, y: pillH, w: nameW, h: barH, c: m.homeColour, pulse: pulse(ev, 'home', tm.n) });
@@ -157,14 +157,14 @@ function bar(m, o, tm, ev) {
     add(els, { t: 'box', x: sx + scoreW, y: pillH, w: logoW, h: barH, c: COLOR.white });
     add(els, { t: 'box', x: sx + scoreW + logoW, y: pillH, w: nameW, h: barH, c: m.awayColour, pulse: pulse(ev, 'away', tm.n) });
     add(els, { t: 'box', x: px, y: 0, w: pillW, h: pillH, c: COLOR.paper });
-    crest(els, m.images.image, 'image', m.homeColour, nameW + 10, pillH + 10, 130,
-        fx && ev.side === 'home' ? { t: 'pop', at: 0.15, d: 0.7, n: 2, amp: 1.2, lift: 6 } : undefined);
-    crest(els, m.images.image2, 'image2', m.awayColour, sx + scoreW + 10, pillH + 10, 130,
-        fx && ev.side === 'away' ? { t: 'pop', at: 0.15, d: 0.7, n: 2, amp: 1.2, lift: 6 } : undefined);
+    crest(els, m.images.image, 'image', m.homeColour, nameW + 10, pillH + 10, 170,
+        fx && ev.side === 'home' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
+    crest(els, m.images.image2, 'image2', m.awayColour, sx + scoreW + 10, pillH + 10, 170,
+        fx && ev.side === 'away' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
     if (m.images.image3) { add(els, { t: 'img', x: px + 8, y: 8, w: 40, h: 40, src: 'image3' }); }
     add(els, { t: 'text', x: 16, y: pillH, w: nameW - 32, h: barH, c: COLOR.white, s: 52, v: m.homeName });
     add(els, { t: 'text', x: sx + scoreW + logoW + 16, y: pillH, w: nameW - 32, h: barH, c: COLOR.white, s: 52, v: m.awayName });
-    add(els, { t: 'text', x: sx, y: pillH, w: scoreW, h: barH, c: COLOR.white, s: 72,
+    add(els, { t: 'text', x: sx, y: pillH, w: scoreW, h: barH, c: COLOR.white, s: 84,
         v: m.homeScore + ' - ' + m.awayScore, anim: fx ? BOUNCE : undefined });
     if (ev) {
         add(els, { t: 'box', x: px, y: 0, w: pillW, h: pillH, c: ev.colour, until: tm.until });
