@@ -128,9 +128,14 @@ module.exports = function createCore(host) {
             .replace(/&euro;/g, '\u20AC').replace(/&pound;/g, '\u00A3').replace(/&deg;/g, '\u00B0')
             .replace(/&amp;/g, '&');
     }
+    // A feed may wrap the text in CDATA, or send the CDATA wrapper itself escaped (&lt;![CDATA[ ... ]]&gt;, as
+    // the CM feed does). The wrapper comes off first; after the entities are decoded an escaped wrapper shows
+    // up as a real one, so it is taken off once more (and any tag it carried), then the spaces are trimmed.
     function stripTags(s) {
-        return decodeEnt(String(s == null ? '' : s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-            .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+        var t = decodeEnt(String(s == null ? '' : s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+            .replace(/<[^>]+>/g, ' '));
+        if (t.indexOf('<![CDATA[') >= 0) { t = t.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' '); }
+        return t.replace(/\s+/g, ' ').trim();
     }
     // A saved boolean on/off sound is migrated to a name: on -> 'soft' (the hub's quiet default), off -> ''.
     function normSound(v) {
