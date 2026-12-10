@@ -893,7 +893,7 @@ module.exports = function (ctx) {
                 '. Max ' + hi + '\u00B0 / Min ' + lo + '\u00B0. ' + t.rain + ' ' + rain + '%';
             var icon = (code >= 51) ? E.rain : ((code || 0) <= 1 ? E.sun : E.cloud);
             // Tomorrow's forecast carries no reading or issue time.
-            cb(null, { line: line, state: wxText(code, lang), icon: icon, rain: rain,
+            cb(null, { line: line, state: wxText(code, lang), icon: icon, sym: wxSymbol(code), rain: rain,
                 at: tomorrow ? 0 : readingStamp(cur.time, d.utc_offset_seconds) }, d);
         });
     }
@@ -918,7 +918,7 @@ module.exports = function (ctx) {
                     Math.round(parseFloat(row.tMax) || 0) + '\u00B0 / Min ' + Math.round(parseFloat(row.tMin) || 0) +
                     '\u00B0. ' + desc + '. ' + TXT[lang].rain + ' ' + rain + '%';
                 var icon = (rain >= 60) ? E.rain : E.cloud;
-                cb(null, { line: line, state: desc, icon: icon, rain: rain, at: sourceStamp(d.dataUpdate) }, d);
+                cb(null, { line: line, state: desc, icon: icon, sym: rain >= 60 ? 'wx-rain' : 'wx-cloud', rain: rain, at: sourceStamp(d.dataUpdate) }, d);
             });
         });
     }
@@ -966,10 +966,25 @@ module.exports = function (ctx) {
             if (weatherWarned[key]) { continue; }
             weatherWarned[key] = true;
             persistWeatherWarned();
-            banner(E.warn + ' ' + TXT[c.lang].weatherSoon + ' \u00B7 ' + a.label, a.msg, 'warn', a.icon, w.seconds,
-                { category: 'weather', sound: '', mode: w.mode, volume: w.volume, group: false });
+            var soonSym = core.hasSymbol() ? 'symbol:wx-' + ({ rain: 'rain', wind: 'wind', heat: 'thermometer', storm: 'storm' }[a.kind] || 'warning-orange') : '';
+            banner((soonSym ? '' : E.warn + ' ') + TXT[c.lang].weatherSoon + ' \u00B7 ' + a.label, a.msg, 'warn', soonSym ? '' : a.icon, w.seconds,
+                { image: soonSym, category: 'weather', sound: '', mode: w.mode, volume: w.volume, group: false });
             addLog('weather', 'ahead', a.msg);
         }
+    }
+    // WMO weather code to the hub's built-in weather drawing.
+    function wxSymbol(code) {
+        var c = Number(code);
+        if (c === 0) { return 'wx-sun'; }
+        if (c === 1 || c === 2) { return 'wx-partly-cloudy'; }
+        if (c === 45 || c === 48) { return 'wx-fog'; }
+        if (c >= 51 && c <= 57) { return 'wx-drizzle'; }
+        if (c === 65 || c === 67) { return 'wx-heavy-rain'; }
+        if (c >= 61 && c <= 67) { return 'wx-rain'; }
+        if ((c >= 71 && c <= 77) || c === 85 || c === 86) { return 'wx-snow'; }
+        if (c >= 80 && c <= 82) { return 'wx-showers'; }
+        if (c >= 95) { return 'wx-storm'; }
+        return 'wx-cloud';
     }
     var wxForce = '';
     var wxBlockTimers = [];
@@ -1013,7 +1028,8 @@ module.exports = function (ctx) {
                     var short = place.name.replace(/\s*\([^)]*\)$/, '');
                     // The widget is the square (a sequence of scenes, one block at a time) or a whole bar (one scene, horizontal or vertical):
                     // extra data on the same notification. The text banner stays the fallback for an old hub or a refused scene.
-                    var seq = null, k, hdr = wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short;
+                    var sym = core.hasSymbol() && wx.sym ? 'symbol:' + wx.sym : '';
+                    var seq = null, k, hdr = (sym ? '' : wx.icon + ' ') + TXT[c.lang].weather + ' \u00B7 ' + short;
                     if (core.hasScene() && layout !== 'text' && w.mode !== 'ticker') {
                         seq = wxscene.build(w.provider === 'ipma' ? wxscene.viewIpma(raw && raw.data, short, c.lang, wx.state) :
                             wxscene.viewOpenMeteo(raw, short, c.lang, wx.state),
@@ -1024,8 +1040,8 @@ module.exports = function (ctx) {
                     // Only the first block carries the sound and the text fallback; the others are scenes only.
                     var sendBlock = function (n) {
                         var blk = seq ? seq.list[n] : null;
-                        banner(hdr, wx.line, (wx.rain >= 60 ? 'warn' : 'info'), wx.icon, w.seconds,
-                            { category: 'weather', sound: n ? '' : (w.sound || ''), mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at,
+                        banner(hdr, wx.line, (wx.rain >= 60 ? 'warn' : 'info'), sym ? '' : wx.icon, w.seconds,
+                            { image: sym, category: 'weather', sound: n ? '' : (w.sound || ''), mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at,
                                 scene: blk ? { ok: true, body: blk.body } : null, ttl: blk ? blk.body.ttl : 0, sceneOnly: n > 0,
                                 // Each block of the widget keeps the next one back until its own hold is over.
                                 spacing: blk ? (blk.hold + 1) * 1000 : 0 });
