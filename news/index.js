@@ -894,6 +894,10 @@ module.exports = function (ctx) {
             var icon = (code >= 51) ? E.rain : ((code || 0) <= 1 ? E.sun : E.cloud);
             // Tomorrow's forecast carries no reading or issue time.
             cb(null, { line: line, state: wxText(code, lang), icon: icon, sym: wxSymbol(code), rain: rain,
+                next: wxNext((daily.time || []).map(function (date, n) {
+                    return n <= idx ? null : { date: date, tomorrow: n === 1, desc: wxText(parseInt((daily.weather_code || [])[n], 10), lang),
+                        hi: (daily.temperature_2m_max || [])[n], lo: (daily.temperature_2m_min || [])[n], rain: (daily.precipitation_probability_max || [])[n] };
+                }), lang),
                 at: tomorrow ? 0 : readingStamp(cur.time, d.utc_offset_seconds) }, d);
         });
     }
@@ -918,7 +922,10 @@ module.exports = function (ctx) {
                     Math.round(parseFloat(row.tMax) || 0) + '\u00B0 / Min ' + Math.round(parseFloat(row.tMin) || 0) +
                     '\u00B0. ' + desc + '. ' + TXT[lang].rain + ' ' + rain + '%';
                 var icon = (rain >= 60) ? E.rain : E.cloud;
-                cb(null, { line: line, state: desc, icon: icon, sym: rain >= 60 ? 'wx-rain' : 'wx-cloud', rain: rain, at: sourceStamp(d.dataUpdate) }, d);
+                cb(null, { line: line, state: desc, icon: icon, sym: rain >= 60 ? 'wx-rain' : 'wx-cloud', rain: rain,
+                    next: wxNext(data.slice(data.indexOf(row) + 1).map(function (r) {
+                        return !r ? null : { date: r.forecastDate, tomorrow: data.indexOf(r) === 1, desc: ipmaTypes[String(r.idWeatherType)] || '', hi: r.tMax, lo: r.tMin, rain: r.precipitaProb };
+                    }), lang), at: sourceStamp(d.dataUpdate) }, d);
             });
         });
     }
@@ -986,6 +993,17 @@ module.exports = function (ctx) {
         if (c >= 95) { return 'wx-storm'; }
         return 'wx-cloud';
     }
+    // "amanh\u00E3: Chuva 18/12\u00B0 60%" for each of the next days, after the day already in the line.
+    function wxNext(days, lang) {
+        var out = [], i, d, label;
+        for (i = 0; i < days.length && out.length < 2; i++) {
+            d = days[i];
+            if (!d || !d.date) { continue; }
+            label = d.tomorrow ? TXT[lang].tomorrow : String(d.date).slice(8, 10) + '/' + String(d.date).slice(5, 7);
+            out.push(label + ': ' + d.desc + ' ' + Math.round(parseFloat(d.hi) || 0) + '/' + Math.round(parseFloat(d.lo) || 0) + '\u00B0 ' + (parseInt(d.rain, 10) || 0) + '%');
+        }
+        return out.join(' \u00B7 ');
+    }
     var wxForce = '';
     var wxBlockTimers = [];
     function clearWxBlocks() { while (wxBlockTimers.length) { clearTimeout(wxBlockTimers.pop()); } }
@@ -1040,7 +1058,7 @@ module.exports = function (ctx) {
                     // Only the first block carries the sound and the text fallback; the others are scenes only.
                     var sendBlock = function (n) {
                         var blk = seq ? seq.list[n] : null;
-                        banner(hdr, wx.line, (wx.rain >= 60 ? 'warn' : 'info'), sym ? '' : wx.icon, w.seconds,
+                        banner(hdr, w.mode === 'ticker' && wx.next ? wx.line + ' \u00B7 ' + wx.next : wx.line, (wx.rain >= 60 ? 'warn' : 'info'), sym ? '' : wx.icon, w.seconds,
                             { image: sym, category: 'weather', sound: n ? '' : (w.sound || ''), mode: w.mode, volume: w.volume, sourceTime: manual ? 0 : wx.at,
                                 scene: blk ? { ok: true, body: blk.body } : null, ttl: blk ? blk.body.ttl : 0, sceneOnly: n > 0,
                                 // Each block of the widget keeps the next one back until its own hold is over.
