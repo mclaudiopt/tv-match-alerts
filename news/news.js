@@ -101,7 +101,7 @@ module.exports = function (env) {
                     if (!sc.ok) { addLog('news', 'scene', 'scene not sent: ' + sc.error); sc = null; }
                 }
                 banner(feed.name, msg, lvl, E.news, c.news.seconds,
-                    { category: 'news', sound: c.news.sound ? 'soft' : '', mode: c.news.mode, volume: c.news.volume,
+                    { category: 'news', sound: c.news.sound || '', mode: c.news.mode, volume: c.news.volume,
                         priority: breaking ? 'high' : '',
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
                         // Only sent when the feed has a logo and the switch is on; an empty value

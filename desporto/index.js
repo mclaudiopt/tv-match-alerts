@@ -68,7 +68,6 @@ var DEFAULTS = {
         // Release match alerts this many seconds after the provider reports them. ESPN can run
         // ahead of the broadcast (especially streaming), so a goal may otherwise be announced
         // before the viewer sees it. 0 = announce straight away.
-        alertDelay: 0,
         nextGame: { enabled: true, minutes: 30 }
     },
     // Test-only goal buttons in the Match panel. Separate from the clubs the Shard actually follows.
@@ -208,23 +207,15 @@ module.exports = function (ctx) {
         if (!m[3]) { return m[1]; }
         return Date.parse(m[0]) || 0;
     }
-    // Default sound for every sport notification: `reward` (present in all NC versions).
-    // Muted when the module's sound switch is off; banner() falls back to `alert` if a sound is
-    // ever unknown, so this list does not depend on the NC version.
-    var SOUND = {
-        goal: 'reward', against: 'reward', cardR: 'reward', cardY: 'reward', sub: 'reward', var: 'reward',
-        penalty: 'reward', penMiss: 'reward', start: 'reward', half: 'reward', end: 'reward'
-    };
     function lineOf(m) {
         return clean(m.home.name + ' ' + m.home.score + '-' + m.away.score + ' ' + m.away.name + (m.clock ? ' (' + m.clock + ')' : ''), 160);
     }
     function sendAnnouncement(kind, w, title, msg, level, icon, seconds, opts) {
-        // Football alerts are always immediate (the delay setting was removed), so the banner goes
-        // straight out; the Shard keeps no private delay timer for it.
+        // Football alerts are always immediate: the banner goes straight out.
         banner(title, msg, level, icon, seconds, opts);
         addLog('sport', kind, title + ' - ' + msg);
     }
-    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, sound, mode, lang, alertDelay }.
+    // `w` is a watch: { key, name, teamId, alerts, goalSeconds, sound, mode, lang }.
     function announce(kind, w, m, ex) {
         ex = ex || {};
         var t = TXT[w.lang], line = lineOf(m), s = w.goalSeconds, title = '', level = 'info', icon = '', msg = line;
@@ -354,15 +345,13 @@ module.exports = function (ctx) {
             f = r.football;
         } else if (r.sport && typeof r.sport === 'object') {
             f = { provider: r.sport.provider, clubs: [], alerts: r.sport.on, goalSeconds: r.sport.goalSeconds,
-                sound: r.sport.sound, mode: r.sport.mode,
-                alertDelay: r.sport.alertDelay };
+                sound: r.sport.sound, mode: r.sport.mode };
             if (r.sport.teamId) {
                 f.clubs = [{ id: r.sport.teamId, name: r.sport.teamName, league: r.sport.league, news: false }];
             }
         } else if (r.teamId) {
             f = { provider: r.provider, clubs: [{ id: r.teamId, name: r.teamName, league: r.league }],
-                alerts: r.on, goalSeconds: r.goalSeconds, sound: r.sound, mode: r.mode,
-                alertDelay: r.alertDelay };
+                alerts: r.on, goalSeconds: r.goalSeconds, sound: r.sound, mode: r.mode };
         }
         o.football.provider = PROVIDERS.hasOwnProperty(f.provider) ? f.provider : d.football.provider;
         o.football.clubs = [];
@@ -376,7 +365,6 @@ module.exports = function (ctx) {
             o.football.alerts[k] = typeof (f.alerts && f.alerts[k]) === 'boolean' ? f.alerts[k] : d.football.alerts[k];
         });
         o.football.goalSeconds = clamp(f.goalSeconds, 0, 60, d.football.goalSeconds);
-        o.football.alertDelay = 0;
         o.football.goalLayout = GOAL_LAYOUTS.indexOf(f.goalLayout) >= 0 ? f.goalLayout : d.football.goalLayout;
         o.football.sound = normSound(f.sound);
         o.football.mode = normMode(f.mode, d.football.mode);
@@ -399,6 +387,13 @@ module.exports = function (ctx) {
         o.sounds = core.sounds();         // for the Sound selects in the panel
         o.goalLayouts = GOAL_LAYOUTS.slice(0);
         o.scene = core.hasScene();        // the panel hides the layout card on an old hub
+        return o;
+    }
+    // The settings the News Shard migrates from (news-alerts, POST api/migrate): the stored blocks of the
+    // old combined Shard, returned read-only so that updating before migrating loses nothing.
+    function stateCfg() {
+        var o = publicCfg(), raw = rawCfg(), keys = ['news', 'weather', 'civ'], i;
+        for (i = 0; i < keys.length; i++) { if (raw[keys[i]] !== undefined) { o[keys[i]] = raw[keys[i]]; } }
         return o;
     }
     // Public, read-only view of the last known state. Only status lines and match baselines:
@@ -424,7 +419,7 @@ module.exports = function (ctx) {
                 alerts: cl.alerts || c.football.alerts, goalSeconds: c.football.goalSeconds,
                 sound: c.football.sound,
                 mode: c.football.mode, lang: c.lang, volume: c.football.volume,
-                alertDelay: c.football.alertDelay, goalLayout: c.football.goalLayout,
+                goalLayout: c.football.goalLayout,
                 logo: logoFor('club', c.football.provider, 'soccer', cl.id)
             });
         }
@@ -895,7 +890,7 @@ module.exports = function (ctx) {
             if (sub === 'clearlog' && req.method === 'POST') { core.clearLog(); sendJson(res, 200, { ok: true }); return true; }
             if (sub === 'state' && req.method === 'GET') {
                 expireLines();
-                sendJson(res, 200, { config: publicCfg(), status: status, watches: watchStatus, next: nextList(),
+                sendJson(res, 200, { config: stateCfg(), status: status, watches: watchStatus, next: nextList(),
                     lastSent: core.lastSent(),
                     notify: { queued: core.queued(), sentMinute: core.sentMinute() }, health: core.health(), log: core.log() });
                 return true;
@@ -968,7 +963,7 @@ module.exports = function (ctx) {
                     b = b || {};
                     // Wrong types must be refused instead of silently clamped to a default.
                     var numeric = [
-                        ['football', 'goalSeconds'], ['football', 'alertDelay'], ['football', 'volume']
+                        ['football', 'goalSeconds'], ['football', 'volume']
                     ];
                     for (var np = 0; np < numeric.length; np++) {
                         var node = b, ni;
@@ -1000,7 +995,6 @@ module.exports = function (ctx) {
                         Object.keys(c.football.alerts).forEach(function (k) { if (typeof f.alerts[k] === 'boolean') { c.football.alerts[k] = f.alerts[k]; } });
                     }
                     if (f.goalSeconds !== undefined) { c.football.goalSeconds = clamp(f.goalSeconds, 0, 60, c.football.goalSeconds); }
-                    if (f.alertDelay !== undefined) { c.football.alertDelay = clamp(f.alertDelay, 0, 120, c.football.alertDelay); }
                     if (f.goalLayout !== undefined) {
                         if (GOAL_LAYOUTS.indexOf(f.goalLayout) < 0) { return sendJson(res, 400, { error: 'unknown goal layout' }); }
                         c.football.goalLayout = f.goalLayout;

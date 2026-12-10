@@ -1224,16 +1224,17 @@ module.exports = function (ctx) {
             // Seed this Shard from the old combined Shard. The body is the object returned by the old
             // Shard's GET /api/state ({config:{...}}) or just its config. Only news, weather, civ and
             // lang are taken; football, sim, keys and everything else are ignored, and no secret is
-            // ever read. Once migrated it is refused (409) unless the body carries force:true.
+            // ever read. Once the Shard is migrated or configured it is refused (409) unless the body carries force:true.
             // The same validation/normalisation as POST /api/config runs on it, so an invalid body
             // answers 400. The call is idempotent. State that was already "seen" is not migrated:
             // it re-baselines on the first read.
             if (sub === 'migrate' && req.method === 'POST') {
                 readBody(req, function (raw) {
-                    var b = {}, keys = ['news', 'weather', 'civ', 'lang', 'modules'], body = {}, migrated = [], mi, k;
+                    var b = {}, keys = ['news', 'weather', 'civ', 'lang'], body = {}, migrated = [], mi, k;
                     try { b = JSON.parse(raw); } catch (e) { return sendJson(res, 400, { error: 'invalid JSON' }); }
                     if (!b || typeof b !== 'object' || Array.isArray(b)) { return sendJson(res, 400, { error: 'expected an object' }); }
-                    if (rawCfg().migrated && b.force !== true) {
+                    var had = rawCfg();
+                    if ((had.migrated || had.news || had.weather || had.civ) && b.force !== true) {
                         return sendJson(res, 409, { error: 'already configured; send force:true to migrate again' });
                     }
                     if (b.config !== undefined && (b.config === null || typeof b.config !== 'object' || Array.isArray(b.config))) {

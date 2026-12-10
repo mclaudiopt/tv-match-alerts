@@ -131,7 +131,7 @@ function headlines(sc) { return sc.els.filter(function (e) { return e.t === 'tex
   // as its default and the logo stays on.
   var m3 = makeShard(makeStore());
   delete m3.store().news.logo;
-  var mig = await post(m3.sh, 'migrate', { config: { news: { feeds: ['rtp'], interval: 45, count: 2 } } });
+  var mig = await post(m3.sh, 'migrate', { force: true, config: { news: { feeds: ['rtp'], interval: 45, count: 2 } } });
   assert(mig && mig.ok, 'the migration is accepted: ' + JSON.stringify(mig));
   assert(mig.migrated.indexOf('news') >= 0, 'the news block is migrated');
   assert.strictEqual(m3.store().news.logo, true, 'an old state without the key migrates with the logo on');

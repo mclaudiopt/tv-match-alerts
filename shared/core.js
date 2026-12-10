@@ -70,7 +70,7 @@ module.exports = function createCore(host) {
         'site.api.espn.com': 'espn',
         'api.open-meteo.com': 'open-meteo',
         'geocoding-api.open-meteo.com': 'open-meteo',
-        'api.ipma.pt': 'civ', 'prociv.gov.pt': 'civ', 'www.noticiasaominuto.com': 'civ',
+        'api.ipma.pt': 'civ', 'prociv.gov.pt': 'civ',
         'api.fogos.pt': 'civ', 'alertaportugal.pt': 'civ'
     };
     var allowedSounds = null, soundTimer = null;
@@ -84,7 +84,6 @@ module.exports = function createCore(host) {
     var sendTimes = [], bannerQueue = [], bannerTimer = null;
     var sentSpacing = 0, sentHigh = false;   // spacing (ms) and priority of the last banner actually sent
     var lastSent = null;           // last notification the hub accepted, for the panel preview
-    var alertDelayTimers = [];     // kept for start/stop cleanup (the Shard's delay feature was removed)
     var status = host.status || {};
 
     // ---- small helpers --------------------------------------------------------------------------------------------------------
@@ -360,7 +359,6 @@ module.exports = function createCore(host) {
     }
 
     // ---- banners --------------------------------------------------------------------------------------------------------------
-    function clearAlertDelays() { alertDelayTimers.forEach(function (t) { clearTimeout(t); }); alertDelayTimers = []; }
     function ttlExpired(item) { return item.ttl > 0 && Date.now() - item.createdAt >= item.ttl * 1000; }
     // Point 4: an overflowed queue drops the oldest ROUTINE banner, never the newer high-priority ones.
     function dropOldestBanner() {
@@ -639,7 +637,7 @@ module.exports = function createCore(host) {
     }
     function start() {
         running = true; stopped = false;
-        bannerQueue.length = 0; sendTimes.length = 0; sentSpacing = 0; sentHigh = false; clearAlertDelays(); clearSceneDismiss();
+        bannerQueue.length = 0; sendTimes.length = 0; sentSpacing = 0; sentHigh = false; clearSceneDismiss();
         busy = {};
         refreshApi();
         clearInterval(soundTimer);
@@ -648,7 +646,7 @@ module.exports = function createCore(host) {
     function stop() {
         running = false; stopped = true;
         // Nothing queued before shutdown may be delivered later.
-        bannerQueue.length = 0; sendTimes.length = 0; sentSpacing = 0; sentHigh = false; clearAlertDelays(); clearSceneDismiss();
+        bannerQueue.length = 0; sendTimes.length = 0; sentSpacing = 0; sentHigh = false; clearSceneDismiss();
         clearInterval(soundTimer); soundTimer = null;
         clearTimeout(bannerTimer); bannerTimer = null;
         Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
