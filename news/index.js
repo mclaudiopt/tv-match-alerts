@@ -716,7 +716,10 @@ module.exports = function (ctx) {
         var title, msg, tail, hold;
         // The title is only the source (it is cut at 40 characters, so a long warning title was cut in the middle);
         // the headline goes first in the message, followed by the detail and the end time, cut at a word.
-        title = icon + ' ' + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source);
+        // A drawn warning triangle in the colour of the level replaces the emoji when the hub has it.
+        var symbol = core.hasSymbol() ? 'symbol:wx-warning-' + (lv === 'red' || a.source === 'Fogos.pt' ? 'red' : (lv === 'yellow' ? 'yellow' : 'orange')) : '';
+        if (symbol) { icon = ''; }
+        title = (symbol ? '' : icon + ' ') + (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source);
         tail = ((a.message || a.type) ? ' \u00B7 ' + (a.message || a.type) : '') + (a.endsAt ? ' \u00B7 at\u00E9 ' + clean(String(a.endsAt).slice(0, 16), 16) : '');
         msg = cutWord(a.title, 200 - tail.length) + tail;
         // Like the weather: a square widget in the corner (the text banner stays as the fallback), unless the user
@@ -727,13 +730,13 @@ module.exports = function (ctx) {
         if (core.hasScene() && c.civ.mode !== 'ticker' && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
             sc = civscene.build({
                 level: lv === 'warn' ? 'warn' : lv, head: (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source),
-                title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
+                symbol: !!symbol, title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
             }, { hold: hold, key: String(opts.key || a.source || '') });
             if (sc.ok) { seq = sc; } else { addLog('civ', 'scene', 'scene not sent: ' + sc.error); }
         }
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.
         banner(title, msg, level, icon, c.civ.seconds,
-            { scene: seq ? { ok: true, body: seq.body } : null, ttl: seq ? seq.body.ttl : 3600, category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow') ? '' : 'high', volume: c.civ.volume,
+            { image: symbol, scene: seq ? { ok: true, body: seq.body } : null, ttl: seq ? seq.body.ttl : 3600, category: 'civil', sound: snd, group: false, mode: mode, priority: (lv === 'yellow') ? '' : 'high', volume: c.civ.volume,
               // The scene keeps the next notice back until it has finished its time on the screen.
               // The test sequence has its own 8 s spacing between notices, so it is left as it is.
               spacing: (seq && !test) ? (hold + 1) * 1000 : 0,

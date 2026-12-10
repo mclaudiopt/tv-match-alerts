@@ -45,7 +45,12 @@ function build(view, o) {
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 300 ? o.hold : 10;
     // The look of the Notification Center panels: a coloured plate, a title with the warning sign, and lighter rounded cards.
     box(els, 0, 0, W, H, c[0], 28, c[1]);
-    txt(els, 18, 12, W - 36, 46, COL.white, 36, '\u26A0 ' + (v.head || 'Prote\u00E7\u00E3o Civil'), 'l');
+    if (v.symbol) {
+        els.push({ t: 'img', x: 18, y: 12, w: 46, h: 46, src: 'image' });
+        txt(els, 74, 12, W - 92, 46, COL.white, 36, v.head || 'Prote\u00E7\u00E3o Civil', 'l');
+    } else {
+        txt(els, 18, 12, W - 36, 46, COL.white, 36, '\u26A0 ' + (v.head || 'Prote\u00E7\u00E3o Civil'), 'l');
+    }
     box(els, 14, 66, W - 28, 56, c[2], 22);
     txt(els, 28, 78, W - 56, 32, COL.dim, 26, v.where || '', 'l');
     box(els, 14, 132, W - 28, 184, c[2], 22);

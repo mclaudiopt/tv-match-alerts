@@ -78,6 +78,7 @@ module.exports = function createCore(host) {
     var hasImage2 = false;         // NC 0.29+: hub offers image2 field for away logo
     var hasHighlight = false;      // NC 0.30+: hub offers highlight field for scoring team logo
     var hasSourceTime = false;     // NC 0.30.21+: hub shows when the source published it
+    var hasSymbol = false;         // NC 0.34+: image may be a built-in drawing, 'symbol:<name>'
     var hasScene = false;          // NC 0.31+: hub accepts a JSON scene and draws it
     var hasDismiss = false;        // NC 0.31+: POST dismiss can take a scene off the screen
     var sceneDismiss = {};         // replace key -> timer, so a newer event cancels the old removal
@@ -352,6 +353,7 @@ module.exports = function createCore(host) {
             hasImage2 = features.indexOf('image2') >= 0;
             hasHighlight = features.indexOf('highlight') >= 0;
             hasSourceTime = features.indexOf('sourceTime') >= 0;
+            hasSymbol = features.indexOf('symbol') >= 0;
             hasScene = features.indexOf('scene') >= 0;
             hasDismiss = features.indexOf('dismiss') >= 0;
             if (!hasScene) { clearSceneDismiss(); }
@@ -553,7 +555,7 @@ module.exports = function createCore(host) {
         if (opts.volume >= 10 && opts.volume <= 100) { body.volume = opts.volume; }
         if (opts.theme === 'sport' || opts.theme === 'news') { body.theme = opts.theme; }
         // NC 0.8+: a PNG URL becomes the icon of the overlay bar; the emoji `icon` stays as fallback.
-        if (opts.image && /^https?:\/\//.test(opts.image) && opts.image.length <= 290) { body.image = opts.image; }
+        if (opts.image && /^(https?:\/\/|symbol:)/.test(opts.image) && opts.image.length <= 290) { body.image = opts.image; }
         // NC 0.29+: away crest next to the home one; NC 0.30+: the crest of the scorer fades in and out.
         if (hasImage2 && opts.image2 && /^https?:\/\//.test(opts.image2) && opts.image2.length <= 290) { body.image2 = opts.image2; }
         if (hasHighlight && opts.highlight && body.image) { body.highlight = opts.highlight; }
@@ -674,6 +676,7 @@ module.exports = function createCore(host) {
         isRunning: function () { return running && !stopped; },
         isStopped: function () { return stopped; },
         hasScene: function () { return hasScene; },
+        hasSymbol: function () { return hasSymbol; },
         hasImage2: function () { return hasImage2; },
         hasHighlight: function () { return hasHighlight; },
         hasSourceTime: function () { return hasSourceTime; },
