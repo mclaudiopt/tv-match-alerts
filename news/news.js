@@ -100,7 +100,8 @@ module.exports = function (env) {
                         { hold: hold, key: feed.id, lang: c.lang, size: c.news.textSize });
                     if (!sc.ok) { addLog('news', 'scene', 'scene not sent: ' + sc.error); sc = null; }
                 }
-                banner(feed.name, msg, lvl, E.news, c.news.seconds,
+                // The ticker draws "title • message": with the logo on screen the source name is redundant.
+                banner(logo && c.news.mode === 'ticker' ? '' : feed.name, msg,lvl, E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound || '', mode: c.news.mode, volume: c.news.volume,
                         priority: breaking ? 'high' : '',
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
