@@ -137,6 +137,16 @@ function texts(scene) { return scene.els.filter(function (e) { return e.t === 't
     advance(20000); await pause();
     assert(dismissed.length === 0, 'stop() cancels a scene dismissal timer');
 
+    // Mode 'ticker' chosen: the goal goes out as a ticker, never as its own scene.
+    var plainBody = apiBody;
+    apiBody = function () { var b = plainBody(); b.enums.mode.push('ticker'); return b; };
+    configStore.football.mode = 'ticker';
+    ['corner', 'bottom'].forEach(function () {});
+    var s6 = make(); s6.start(); sent = []; await pause();
+    await goal(s6); await pause();
+    assert(sent.length === 1 && sent[0].mode === 'ticker' && !sent[0].scene && !sent[0].lane, 'ticker mode: the goal is a ticker, without scene');
+    s6.stop();
+
     console.log('ALL GOOD');
     Date.now = realNow;
     process.exit(0);

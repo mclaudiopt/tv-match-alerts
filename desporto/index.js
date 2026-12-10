@@ -254,7 +254,7 @@ module.exports = function (ctx) {
         // layout. The Shard still builds the ordinary notification: it is the fallback if the hub
         // is old, refuses the scene, or the scene cannot be built from this match.
         var sc = null;
-        if (core.hasScene() && w.goalLayout && w.goalLayout !== 'bar' && SCENE_KINDS[kind]) {
+        if (core.hasScene() && w.goalLayout && w.goalLayout !== 'bar' && w.mode !== 'ticker' && SCENE_KINDS[kind]) {
             var vw = matchView(m, kind === 'var' ? 'varNo' : kind, ex, function (id) {
                 return logoFor(w.kind, w.provider, w.sport, id);
             });

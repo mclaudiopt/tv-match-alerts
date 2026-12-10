@@ -724,7 +724,7 @@ module.exports = function (ctx) {
         // hold and replace key (opts.hold, opts.key) so several test scenes do not replace one another.
         hold = (typeof opts.hold === 'number' && opts.hold % 1 === 0 && opts.hold >= 3 && opts.hold <= 300) ? opts.hold : (c.civ.seconds > 0 ? c.civ.seconds : 10);
         var seq = null, sc;
-        if (core.hasScene() && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
+        if (core.hasScene() && c.civ.mode !== 'ticker' && (opts.scene || !c.civ.mode || c.civ.mode === 'glass' || c.civ.mode === 'overlay')) {
             sc = civscene.build({
                 level: lv === 'warn' ? 'warn' : lv, head: (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source),
                 title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
@@ -1011,7 +1011,7 @@ module.exports = function (ctx) {
                     // The widget is the square (a sequence of scenes, one block at a time) or a whole bar (one scene, horizontal or vertical):
                     // extra data on the same notification. The text banner stays the fallback for an old hub or a refused scene.
                     var seq = null, k, hdr = wx.icon + ' ' + TXT[c.lang].weather + ' \u00B7 ' + short;
-                    if (core.hasScene() && layout !== 'text') {
+                    if (core.hasScene() && layout !== 'text' && w.mode !== 'ticker') {
                         seq = wxscene.build(w.provider === 'ipma' ? wxscene.viewIpma(raw && raw.data, short, c.lang, wx.state) :
                             wxscene.viewOpenMeteo(raw, short, c.lang, wx.state),
                             { layout: layout, show: w.show, hold: w.seconds > 0 ? w.seconds : (layout === 'square' ? 8 : 20), key: slot.id });

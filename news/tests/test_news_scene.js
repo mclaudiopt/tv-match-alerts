@@ -30,7 +30,7 @@ https.get = function (opt, cb) {
 http.get = function (opt, cb) {
   if (opt.host === '127.0.0.1' && /notification-center/.test(opt.path)) {
     return respond(cb, 200, JSON.stringify({
-      enums: { sound: ['chime', 'soft', 'reward', 'success', 'alert', 'rotation', 'open', 'poweron'], mode: ['banner', 'full', 'overlay', 'glass', 'panel', 'both'] },
+      enums: { sound: ['chime', 'soft', 'reward', 'success', 'alert', 'rotation', 'open', 'poweron'], mode: ['banner', 'full', 'overlay', 'glass', 'panel', 'both', 'ticker'] },
       features: ['scene', 'dismiss', 'image2', 'highlight', 'sourceTime']
     }));
   }
@@ -97,6 +97,9 @@ async function pollReal(sh) {
   store.news.mode = 'banner'; got = await poll();
   assert(!got[0].scene, 'modo banner não envia cena');
   assert(got[0].mode === 'banner', 'modo banner mantém o modo');
+  store.news.mode = 'ticker'; got = await poll();
+  assert(got.length > 0 && got[0].mode === 'ticker' && !got[0].scene, 'modo ticker: aviso em ticker, sem cena');
+  shard.stop(); shard.start(); await wait(120);   // a fresh rate-limit window
   store.news.mode = 'full'; got = await poll();
   assert(!got[0].scene, 'modo full não envia cena');
   assert(got[0].mode === 'full', 'modo full mantém o modo');
