@@ -47,6 +47,14 @@ module.exports = function (env) {
     }
 
     // ---- breaking buffer and filter helpers ----------------------------------------------------------
+    // Headlines already announced (3 hours): the same story coming back, from any feed, is not told again.
+    var told = [];
+    function alreadyTold(title) {
+        var now = Date.now(), toks = relevance.tokens(title), i;
+        told = told.filter(function (t) { return now - t.at <= 10800000; });
+        for (i = 0; i < told.length; i++) { if (relevance.similar(toks, told[i].tokens)) { return true; } }
+        return false;
+    }
     function pruneBuffer(now) {
         var keep = [], i, r;
         for (i = 0; i < recentBuffer.length; i++) {
@@ -103,7 +111,6 @@ module.exports = function (env) {
                 // The ticker draws "title • message": with the logo on screen the source name is redundant.
                 banner(logo && c.news.mode === 'ticker' ? '' : feed.name, msg,lvl, E.news, c.news.seconds,
                     { category: 'news', sound: c.news.sound || '', mode: c.news.mode, volume: c.news.volume,
-                        priority: breaking ? 'high' : '',
                         ttl: item.test ? 0 : Math.max(1, (NEWS_MAX_AGE - ageOf(item)) / 1000),
                         // Only sent when the feed has a logo and the switch is on; an empty value
                         // is dropped by the sender, so a feed without a logo (or with the switch
@@ -218,8 +225,12 @@ module.exports = function (env) {
             if (i >= plan.length || budget.left <= 0) { return cb(sent); }
             var p = plan[i++];
             p.item.breaking = !!p.breaking;
+            if (!budget.manual && alreadyTold(p.item.title)) { markSeen(p.feed.id, [p.item.key]); return step(); }
             sendNews([p.item], p.feed, c, budget, function (n) {
-                if (n > 0) { markSeen(p.feed.id, [p.item.key]); sent += n; }
+                if (n > 0) {
+                    markSeen(p.feed.id, [p.item.key]); sent += n;
+                    if (!budget.manual) { told.push({ tokens: relevance.tokens(p.item.title), at: Date.now() }); }
+                }
                 step();
             });
         }
@@ -262,7 +273,7 @@ module.exports = function (env) {
         load: function (h) { newsSeen = h && typeof h === 'object' ? h : {}; },
         lineDate: function () { return lineDate; },
         seen: function () { return newsSeen; },
-        clear: function () { newsSeen = {}; recentBuffer = []; breakingAt = []; },
+        clear: function () { newsSeen = {}; recentBuffer = []; breakingAt = []; told = []; },
         // Keep the persisted history small: at most 40 seen keys per feed.
         trim: function () {
             var keys = Object.keys(newsSeen), i;

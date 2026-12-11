@@ -87,3 +87,8 @@ This Shard is built by the repository's `build.ps1 -Shard news` (or `-Shard all`
 staged flat in `build/stage-news` and packed to `dist/news-alerts-1.0.0.vplugin`. The shared transport and scene
 builders are copied from `shared/` and verified by `check-shared.ps1`. Tests: `node news/tests/run.js`; syntax gate:
 `node scripts/es5-check.js`.
+
+## 1.0.2
+
+- A story already announced is not told again for 3 hours.
+- Breaking news respects the quiet hours of the Notification Center.

@@ -28,3 +28,7 @@ Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project k
 - Kept the approved visuals: 55% opacity for the corner scoreboard, 92% for the bottom bar, goal effects only for a goal (ours or against).
 - `build.ps1` ships `scenes.js`; `scripts/es5-check.js` includes it. New tests `tests/test_scenes.js` and `tests/test_goal_scene.js`; 34/34 pass, ES5 check OK.
 - Work done only in the copy `handoffs/work-news-060/tv-match-alerts`; no commit, push, PR or TV installation.
+
+## News 1.0.2
+
+- A story already announced is not told again for 3 hours; breaking news respects quiet hours.
