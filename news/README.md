@@ -92,3 +92,7 @@ builders are copied from `shared/` and verified by `check-shared.ps1`. Tests: `n
 
 - A story already announced is not told again for 3 hours.
 - Breaking news respects the quiet hours of the Notification Center.
+
+## 1.0.3
+
+- A notice the Notification Center cannot take is retried until its own time to live ends (up to 1 hour).

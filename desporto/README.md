@@ -63,3 +63,7 @@ This Shard is built by the repository's `build.ps1 -Shard desporto` (or `-Shard 
 `build/stage-desporto` and packed to `dist/match-alerts-1.0.0.vplugin`. The shared transport and scene builder are
 copied from `shared/` and verified by `check-shared.ps1`. Tests: `node desporto/tests/run.js`; syntax gate:
 `node scripts/es5-check.js`.
+
+## 1.0.2
+
+- A notice the Notification Center cannot take is retried until its own time to live ends (up to 1 hour).

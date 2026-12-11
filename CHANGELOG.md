@@ -32,3 +32,7 @@ Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project k
 ## News 1.0.2
 
 - A story already announced is not told again for 3 hours; breaking news respects quiet hours.
+
+## News 1.0.3, Desporto 1.0.2
+
+- Notices are retried until their time to live ends (up to 1 hour) when the Notification Center is stopped.

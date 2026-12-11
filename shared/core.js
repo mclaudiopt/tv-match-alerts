@@ -58,7 +58,7 @@ module.exports = function createCore(host) {
     var MAX_BODY = 32768, MAX_HTTP = 5000000, MAX_LOG = 60;
     var SCENE_HOLD = 12;           // fallback scene hold when the scene does not say its own
     var BANNER_MAX_MIN = 4, BANNER_GAP = 1000, BANNER_QUEUE_MAX = 12;
-    var NC_TRIES = 10, NC_WAIT = 30000, NC_RETRY_MAX = 300000;
+    var NC_WAIT = 30000, NC_RETRY_MAX = 300000;  // base wait 30s, max backoff 5 min
     var SOURCE = host.source || 'tv-alerts';
 
     // ---- state ----------------------------------------------------------------------------------------------------------------
@@ -375,22 +375,26 @@ module.exports = function createCore(host) {
         bannerQueue.push(item);
     }
     // The Notification Center says whether it took the notification. A network error, a timeout, a 5xx, a 429 or an answer
-    // "failed" is tried again (3 times at most); a 400 or 403 is not. A retry goes back to the main banner queue (4/min,
+    // "failed" is tried again; a 400 or 403 is not. A retry goes back to the main banner queue (4/min,
     // 1 s gap) with a `notBefore` taken from Retry-After: there is no private retry timer to cancel, and an item is never
     // sent after its ttl. stop() empties the queue and its timer.
+    // Retry uses growing delay: 30s, 60s, 120s, 240s, then 300s (5 min) capped, until ttl expires (max 1h for items without ttl).
     function bannerSend(item) {
         if (stopped) { return; }
         var text = item.text, tries = item.tries || 0, done = false;
         function fail(e, again) {
             if (done) { return; }
             done = true;
-            var retry = again > 0 && tries + 1 < NC_TRIES && !stopped && !ttlExpired(item);
+            // Retry if temporary error (again > 0) and not stopped and not past ttl
+            var retry = again > 0 && !stopped && !ttlExpired(item);
             addLog('notify', 'error', String(e && e.message || e || 'notify failed') + (retry ? ' (will retry via queue)' : ''));
             if (!retry) { return; }
             // Same notification, one more attempt. It re-enters the normal queue instead of using a
             // private timer, so the 4/minute and 1 s rules still apply to every retry as well.
+            // Growing delay: base 30s * 2^tries, capped at 5 min (300s)
+            var backoff = Math.min(NC_WAIT * Math.pow(2, tries), NC_RETRY_MAX);
             requeueBanner({ text: text, high: item.high, ttl: item.ttl, createdAt: item.createdAt,
-                tries: tries + 1, notBefore: Date.now() + Math.max(100, Math.min(again, NC_RETRY_MAX)),
+                tries: tries + 1, notBefore: Date.now() + Math.max(100, again === NC_WAIT ? backoff : Math.min(again, NC_RETRY_MAX)),
                 spacing: item.spacing });
             drainBannerQueue();
         }
