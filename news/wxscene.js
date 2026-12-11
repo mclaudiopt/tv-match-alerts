@@ -63,7 +63,7 @@ function viewOpenMeteo(d, place, lang, state) {
     var key = String(cur.time || '').slice(0, 13), today = dayOm(daily, 0, lang);
     for (i = 0; i < times.length; i++) { if (String(times[i]).slice(0, 13) > key) { start = i; break; } }
     for (i = start; start >= 0 && i < times.length && hours.length < 4; i += 3) {
-        hours.push({ label: String(times[i]).slice(11, 13) + 'h', temp: num((hr.temperature_2m || [])[i]), kind: kindOm((hr.weather_code || [])[i]) });
+        hours.push({ label: String(times[i]).slice(11, 13) + 'h', rain: num((hr.precipitation_probability || [])[i]), temp: num((hr.temperature_2m || [])[i]), kind: kindOm((hr.weather_code || [])[i]) });
     }
     for (i = 2; i < 5; i++) { if (dayOm(daily, i, lang)) { days.push(dayOm(daily, i, lang)); } }
     return { place: place, lang: lang,
@@ -231,49 +231,6 @@ function buildSquare(v, o) {
 // One scene (at most 40 elements, 4096 bytes); a block that does not fit is left out. They fade in and out with the hub's own fade.
 var MAX_EL = 40, MAX_BYTES = 4096, MAX_BAR_H = 1000;
 var HB = 190;
-function nowH(els, ox, v) {
-    var n = v.now, bw = 470, hi = n.temp === null ? n.hi : n.temp;
-    box(els, ox, 0, bw, HB, COL.bg, 22, COL.bg2);
-    txt(els, ox + 18, 8, bw - 36, 34, COL.white, 28, v.place, 'l');
-    icon(els, n.kind, ox + 18, 52, 116);
-    txt(els, ox + 150, 50, 150, 96, COL.white, 78, temp(hi), 'l');
-    txt(els, ox + 300, 62, 160, 40, COL.white, 30, pair(n.hi, n.lo), 'c');
-    txt(els, ox + 300, 106, 160, 36, COL.dim, 26, WORDS[v.lang].rain + ' ' + n.rain + '%', 'c');
-    txt(els, ox + 18, 146, bw - 36, 38, COL.white, 30, n.state, 'l');
-    return bw;
-}
-function tomorrowH(els, ox, v) {
-    var t = v.tomorrow, bw = 270;
-    box(els, ox, 0, bw, HB, COL.bg, 22, COL.bg2);
-    txt(els, ox + 10, 8, bw - 20, 36, COL.dim, 28, WORDS[v.lang].tomorrow, 'c');
-    icon(els, t.kind, ox + 14, 54, 92);
-    txt(els, ox + 112, 52, bw - 122, 56, COL.white, 46, temp(t.hi), 'c');
-    txt(els, ox + 112, 108, bw - 122, 40, COL.dim, 32, temp(t.lo), 'c');
-    txt(els, ox + 10, 150, bw - 20, 34, COL.white, 26, WORDS[v.lang].rain + ' ' + t.rain + '%', 'c');
-    return bw;
-}
-function hoursH(els, ox, v, n) {
-    var i, x0, bw = n * 118 + 16;
-    box(els, ox, 0, bw, HB, COL.bg, 22, COL.bg2);
-    for (i = 0; i < n; i++) {
-        x0 = ox + 8 + i * 118;
-        txt(els, x0, 12, 118, 40, COL.dim, 30, v.hours[i].label, 'c');
-        icon(els, v.hours[i].kind, x0 + 24, 60, 70);
-        txt(els, x0, 136, 118, 48, COL.white, 38, temp(v.hours[i].temp), 'c');
-    }
-    return bw;
-}
-function daysH(els, ox, v, n) {
-    var i, x0, bw = n * 140 + 16;
-    box(els, ox, 0, bw, HB, COL.bg, 22, COL.bg2);
-    for (i = 0; i < n; i++) {
-        x0 = ox + 8 + i * 140;
-        txt(els, x0, 12, 140, 40, COL.dim, 30, v.days[i].label, 'c');
-        icon(els, v.days[i].kind, x0 + 35, 60, 70);
-        txt(els, x0, 136, 140, 48, COL.white, 28, pair(v.days[i].hi, v.days[i].lo), 'c');
-    }
-    return bw;
-}
 var WV = 340, ROWV = 66;
 function nowV(els, oy, v) {
     var n = v.now, h = 270, hi = n.temp === null ? n.hi : n.temp;
@@ -324,6 +281,56 @@ function placeBlock(els, at, gap, vertical, fn, max) {
     }
     return -1;
 }
+// The horizontal bar, the design the user approved: three blocks side by side at the bottom (now, next hours, next days).
+var TVW = { clear: ['Sol', 'Clear'], partly: ['Nublado', 'Cloudy'], cloud: ['Coberto', 'Overcast'], fog: ['Nevoeiro', 'Fog'],
+    rain: ['Chuva', 'Rain'], snow: ['Neve', 'Snow'], storm: ['Trovoada', 'Storm'] };
+function buildTv(v, o) {
+    var els = [], show = o.show || {}, n, x = 16, en, r, hold, scene, key, hi, cols;
+    if (!v || !v.now) { return { ok: false, error: 'no weather data' }; }
+    n = v.now; en = v.lang === 'en'; hi = n.temp === null ? n.hi : n.temp;
+    function word(k) { return (TVW[k] || TVW.cloud)[en ? 1 : 0]; }
+    function block(title, list) {
+        box(els, x, 16, 480, 44, '2a4a7a', 10);
+        txt(els, x + 12, 20, 456, 36, COL.white, 26, title, 'l');
+        box(els, x, 66, 480, 168, '173560', 10);
+        list.forEach(function (c, i) {
+            var cx = x + i * 160;
+            txt(els, cx, 76, 160, 34, COL.white, 24, c[0], 'c');
+            txt(els, cx, 116, 160, 60, COL.white, 46, c[1], 'c');
+            txt(els, cx, 184, 160, 32, COL.dim, 22, c[2], 'c');
+        });
+        x += 496;
+    }
+    if (show.now !== false) {
+        box(els, x, 16, 440, 44, n.state ? 'e0283c' : '2a4a7a', 10);
+        txt(els, x + 12, 20, 416, 36, COL.white, 24, (n.state ? n.state : (en ? 'Now' : 'Agora')) + ' \u00B7 ' + v.place, 'l');
+        box(els, x, 66, 440, 168, '173560', 10);
+        icon(els, n.kind, x + 12, 96, 104);
+        txt(els, x + 124, 96, 150, 104, COL.white, 76, temp(hi), 'c');
+        txt(els, x + 276, 100, 158, 40, COL.dim, 22, n.feels === null || n.feels === undefined ? word(n.kind) : (en ? 'Feels ' : 'Sente ') + temp(n.feels), 'c');
+        txt(els, x + 276, 154, 158, 40, COL.dim, 22, n.wind === null || n.wind === undefined ? pair(n.hi, n.lo) : n.wind + ' km/h', 'c');
+        x += 456;
+    }
+    if (show.hours !== false && v.hours.length >= 2) {
+        block(en ? 'Next hours' : 'Pr\u00F3ximas horas', v.hours.slice(0, 3).map(function (h) {
+            return [h.label + ' ' + word(h.kind), temp(h.temp), h.rain === null || h.rain === undefined ? '' : h.rain + '%'];
+        }));
+    }
+    cols = (v.tomorrow && show.tomorrow !== false ? [v.tomorrow] : []).concat(show.days !== false ? v.days : []).slice(0, 3);
+    if (cols.length) {
+        block(en ? 'Next days' : 'Pr\u00F3ximos dias', cols.map(function (d) { return [d.label + ' ' + word(d.kind), temp(d.hi), 'min. ' + temp(d.lo)]; }));
+    }
+    if (!els.length) { return { ok: false, error: 'nothing to show' }; }
+    hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 3600 ? o.hold : 20;
+    scene = { v: 1, area: { w: x, h: 250, anchor: 'bc' }, opacity: 88, hold: hold,
+        els: [{ t: 'box', x: 0, y: 0, w: x, h: 250, c: '0b1832', c2: '173560', r: 28 }].concat(els) };
+    r = scenes.validate(scene);
+    if (!r.ok) { return { ok: false, error: r.error }; }
+    key = String(o.key || 'weather').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 24) || 'weather';
+    return { ok: true, count: 1, list: [{ body: { scene: r.scene, lane: 'bar', replace: 'wx-' + key + '-1', ttl: hold + 30 },
+        bytes: r.bytes, elements: r.elements, lane: 'bar', hold: hold, kind: 'bar' }] };
+}
+
 function buildBar(v, o) {
     var vertical = o.layout === 'vertical', show = o.show || {}, els = [], at = 0, gap = 12, r, hold, scene, total, key;
     if (!v || !v.now) { return { ok: false, error: 'no weather data' }; }
@@ -331,10 +338,10 @@ function buildBar(v, o) {
         r = placeBlock(els, at, gap, vertical, function (tmp, pos, n) { return fn(tmp, pos, v, n); }, max);
         if (r >= 0) { at = r; }
     }
-    if (show.now !== false) { add(vertical ? nowV : nowH); }
-    if (show.tomorrow !== false && v.tomorrow) { add(vertical ? tomorrowV : tomorrowH); }
-    if (show.hours !== false && v.hours.length >= 2) { add(vertical ? hoursV : hoursH, Math.min(4, v.hours.length)); }
-    if (show.days !== false && v.days.length >= 2) { add(vertical ? daysV : daysH, Math.min(3, v.days.length)); }
+    if (show.now !== false) { add(nowV); }
+    if (show.tomorrow !== false && v.tomorrow) { add(tomorrowV); }
+    if (show.hours !== false && v.hours.length >= 2) { add(hoursV, Math.min(4, v.hours.length)); }
+    if (show.days !== false && v.days.length >= 2) { add(daysV, Math.min(3, v.days.length)); }
     if (!els.length) { return { ok: false, error: 'nothing to show' }; }
     total = at - gap;
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 3600 ? o.hold : 20;
@@ -351,6 +358,7 @@ function buildBar(v, o) {
 // o.layout: 'square' (one block at a time), 'horizontal' (whole bar on top) or 'vertical' (whole bar on the right).
 function build(v, o) {
     o = o || {};
-    return o.layout === 'horizontal' || o.layout === 'vertical' ? buildBar(v, o) : buildSquare(v, o);
+    if (o.layout === 'horizontal') { return buildTv(v, o); }
+    return o.layout === 'vertical' ? buildBar(v, o) : buildSquare(v, o);
 }
 module.exports = { build: build, viewOpenMeteo: viewOpenMeteo, viewIpma: viewIpma, kindOm: kindOm, kindIpma: kindIpma };

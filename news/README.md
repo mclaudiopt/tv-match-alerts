@@ -96,3 +96,7 @@ builders are copied from `shared/` and verified by `check-shared.ps1`. Tests: `n
 ## 1.0.3
 
 - A notice the Notification Center cannot take is retried until its own time to live ends (up to 1 hour).
+
+## 1.0.4
+
+- New horizontal weather bar: now, next hours and next days, at the bottom.

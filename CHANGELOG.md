@@ -40,3 +40,7 @@ Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project k
 ## Desporto 1.0.3
 
 - New bottom bar with match numbers.
+
+## News 1.0.4
+
+- New horizontal weather bar.
