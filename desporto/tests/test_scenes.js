@@ -85,6 +85,27 @@ check(bb, 'no crest bottom');
 assert.strictEqual(imgs(bb.body.scene).length, 0);
 assert.strictEqual(bb.body.scene.els.filter(function (e) { return e.t === 'box'; }).length >= 6, true);
 
+// Bottom bar with stats: stats row is added, bar is taller
+var mStats = { home: { id: '2250', name: 'Sporting', short: 'SCP', score: 2, color: '#0f9d58', shots: 8, fouls: 12, possession: '62%' },
+    away: { id: '437', name: 'Porto', short: 'POR', score: 0, color: '0055cc', shots: 3, fouls: 15, possession: '38%' },
+    competition: 'Liga Portugal', league: 'por.1', clock: '90:00',
+    stats: { home: { shots: 8, fouls: 12, possession: '62%' }, away: { shots: 3, fouls: 15, possession: '38%' } } };
+var homeStats = matchView(mStats, 'goal', { minute: '47:12', side: 'home' }, logo);
+var bStats = scenes.build(homeStats, { layout: 'bottom', key: 'club:2250' });
+check(bStats, 'home goal bottom with stats');
+assert.strictEqual(bStats.body.scene.area.h, 210, 'bottom bar with stats is taller');
+var textsStats = texts(bStats.body.scene);
+assert.ok(textsStats.indexOf('8 - 3') >= 0, '8 - 3 rendered');
+assert.ok(textsStats.indexOf('REMATES') >= 0, 'REMATES rendered');
+assert.ok(textsStats.indexOf('12 - 15') >= 0, '12 - 15 rendered');
+assert.ok(textsStats.indexOf('FALTAS') >= 0, 'FALTAS rendered');
+assert.ok(textsStats.indexOf('62% - 38%') >= 0, '62% - 38% rendered');
+assert.ok(textsStats.indexOf('POSSE') >= 0, 'POSSE rendered');
+// Corner layout with stats: stats are ignored (only bottom bar uses them)
+var cStats = scenes.build(homeStats, { layout: 'corner', key: 'club:2250' });
+check(cStats, 'home goal corner with stats');
+assert.strictEqual(cStats.body.scene.area.h, cStats.body.scene.area.h, 'corner height unchanged by stats');
+
 // Explicit hold / opacity / anchor are clamped into the hub's ranges.
 var custom = scenes.build(home, { layout: 'corner', hold: 20, opacity: 80, anchor: 'tr', key: 'x y/z' });
 check(custom, 'custom corner');

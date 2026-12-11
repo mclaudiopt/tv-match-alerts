@@ -19,5 +19,21 @@ assert.strictEqual(matchView(m, 'half', {}, logo).center, '90:00', 'without a mi
 assert.strictEqual(matchView({ home: { name: 'A' }, away: { name: 'B' } }, 'nope').label, 'RESULTADO');
 assert.strictEqual(matchView(m, 'goal', { league: 'xx.9' }, logo).competition.logo, '', 'unknown league: no emblem, nothing invented');
 assert.strictEqual(matchView(m, 'goal', {}).left.logo, '', 'no emblem function: no address');
+
+// Stats are passed through when available in m.stats
+var m2 = { home: { id: '2250', name: 'Sporting', score: 2, shots: 8, fouls: 12, possession: '62%' }, away: { id: '437', name: 'Porto', short: 'POR', score: 0, color: '#0055CC', shots: 3, fouls: 15, possession: '38%' }, competition: 'Liga Portugal', league: 'por.1', clock: '90:00', stats: { home: { shots: 8, fouls: 12, possession: '62%' }, away: { shots: 3, fouls: 15, possession: '38%' } } };
+var g2 = matchView(m2, 'goal', { minute: '47:12', side: 'home' }, logo);
+assert.strictEqual(g2.left.shots, 8, 'home shots passed through');
+assert.strictEqual(g2.left.fouls, 12, 'home fouls passed through');
+assert.strictEqual(g2.left.possession, '62%', 'home possession passed through');
+assert.strictEqual(g2.right.shots, 3, 'away shots passed through');
+assert.strictEqual(g2.right.fouls, 15, 'away fouls passed through');
+assert.strictEqual(g2.right.possession, '38%', 'away possession passed through');
+
+// Without stats in match object, view stats are undefined
+var g3 = matchView(m, 'goal', { minute: '47:12', side: 'home' }, logo);
+assert.strictEqual(g3.left.shots, undefined, 'no stats in match -> undefined in view');
+assert.strictEqual(g3.right.shots, undefined, 'no stats in match -> undefined in view');
+
 assert.ok(!/padStart|=>|`/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'index.js'), 'utf8').split('function matchView')[1].split('module.exports')[0]), 'ES5 only');
 console.log('ALL GOOD');

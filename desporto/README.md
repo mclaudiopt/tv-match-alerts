@@ -67,3 +67,7 @@ copied from `shared/` and verified by `check-shared.ps1`. Tests: `node desporto/
 ## 1.0.2
 
 - A notice the Notification Center cannot take is retried until its own time to live ends (up to 1 hour).
+
+## 1.0.3
+
+- New bottom bar for goals, half time and full time, with shots, fouls and possession when the provider gives them.

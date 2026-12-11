@@ -36,3 +36,7 @@ Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project k
 ## News 1.0.3, Desporto 1.0.2
 
 - Notices are retried until their time to live ends (up to 1 hour) when the Notification Center is stopped.
+
+## Desporto 1.0.3
+
+- New bottom bar with match numbers.

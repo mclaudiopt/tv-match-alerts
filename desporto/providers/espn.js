@@ -75,7 +75,8 @@ module.exports = function (env) {
         return {
             id: 'espn-' + e.id, state: st.state || '', desc: st.description || '',
             clock: (e.status && e.status.displayClock) || '', date: e.date,
-            home: home, away: away, events: espnEvents(comp.details || [])
+            home: home, away: away, events: espnEvents(comp.details || []),
+            competition: comp.name || ''
         };
     }
     function espnTeams(sport, league, cb) {
@@ -127,13 +128,23 @@ module.exports = function (env) {
         }
         return null;
     }
-    // The summary adds scorer and substitutions. It is kept after the final whistle too: going back
+    // The summary adds scorer, substitutions and team statistics. It is kept after the final whistle too: going back
     // to the scoreboard details at "post" made the last goal look new and repeat.
     function withSummary(sportPath, raw, m, cb) {
         if (m.state === 'pre' || sportPath.indexOf('soccer') !== 0) { return cb(); }
         var id = raw.id, hit = sumCache[id], ttl = m.state === 'post' ? 600000 : 60000;
-        if (hit && Date.now() - hit.at < ttl) { m.events = hit.events; return cb(); }
-        function finish() { if (sumCache[id]) { m.events = sumCache[id].events; } cb(); }
+        if (hit && Date.now() - hit.at < ttl) {
+            m.events = hit.events;
+            if (hit.stats) { m.stats = hit.stats; }
+            return cb();
+        }
+        function finish() {
+            if (sumCache[id]) {
+                m.events = sumCache[id].events;
+                if (sumCache[id].stats) { m.stats = sumCache[id].stats; }
+            }
+            cb();
+        }
         // Two of my clubs in the same match used to fire two identical summary requests before
         // either filled the cache. Queue the second caller and give it the same result.
         if (sumPending[id]) {
@@ -145,7 +156,8 @@ module.exports = function (env) {
         getJson('site.api.espn.com', '/apis/site/v2/sports/' + sportPath + '/summary?event=' + id, {}, function (e2, sum) {
             if (!e2 && sum && sum.keyEvents) {
                 if (Object.keys(sumCache).length > 60) { sumCache = {}; }
-                sumCache[id] = { at: Date.now(), events: espnEvents(sum.keyEvents) };
+                var stats = extractStats(sum);
+                sumCache[id] = { at: Date.now(), events: espnEvents(sum.keyEvents), stats: stats };
             } else if (hit) { sumCache[id] = hit; }
             delete sumPending[id];
             var q = sumWait[id] || [], i;
@@ -153,6 +165,31 @@ module.exports = function (env) {
             for (i = 0; i < q.length; i++) { q[i](); }
             finish();
         });
+    }
+    // Extract team statistics from ESPN summary response.
+    // Expected structure: sum.boxscore.teams[i].statistics[] with name/displayName and value.
+    function extractStats(sum) {
+        var out = { home: {}, away: {} };
+        try {
+            var box = sum.boxscore;
+            if (!box || !box.teams) { return out; }
+            for (var i = 0; i < box.teams.length; i++) {
+                var t = box.teams[i];
+                var side = (t.homeAway === 'home' || t.homeAway === 'Home') ? 'home' : 'away';
+                var stats = t.statistics || t.stats || [];
+                for (var j = 0; j < stats.length; j++) {
+                    var st = stats[j];
+                    var name = st.name, val = st.displayValue !== undefined ? st.displayValue : st.value;
+                    // The ESPN names, exactly: "blockedShots" or "shotPct" must not pass for the shots.
+                    if (name === 'totalShots') { out[side].shots = String(val); }
+                    else if (name === 'foulsCommitted') { out[side].fouls = String(val); }
+                    else if (name === 'possessionPct') { out[side].possession = String(Math.round(parseFloat(val))); }
+                }
+            }
+        } catch (e) {
+            // Ignore parsing errors, return empty stats
+        }
+        return out;
     }
 
     // ---- next fixture: day-by-day scoreboard scan, shared by every club of a competition ---------

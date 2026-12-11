@@ -111,10 +111,12 @@ function viewShort(t) { var s = String(t.short || '').replace(/\s/g, '').slice(0
 function matchView(m, kind, ex, logoFor) {
     ex = ex || {}; m = m || {};
     var ev = VIEW_EVENTS[kind] || VIEW_EVENTS.score, home = m.home || {}, away = m.away || {}, league = String(ex.league || m.league || '');
-    function side(t) { return { name: String(t.name || '').slice(0, 24), short: viewShort(t), value: String(t.score == null ? 0 : t.score).slice(0, 3), color: viewColour(t.color),
-        logo: typeof logoFor === 'function' ? String(logoFor(t.id) || '') : '' }; }
+    var stats = m.stats || { home: {}, away: {} };
+    function side(t, s) { return { name: String(t.name || '').slice(0, 24), short: viewShort(t), value: String(t.score == null ? 0 : t.score).slice(0, 3), color: viewColour(t.color),
+        logo: typeof logoFor === 'function' ? String(logoFor(t.id) || '') : '',
+        shots: s.shots, fouls: s.fouls, possession: s.possession }; }
     return {
-        left: side(home), right: side(away),
+        left: side(home, stats.home), right: side(away, stats.away),
         center: String(ex.minute != null && ex.minute !== '' ? ex.minute : (m.clock || '')).slice(0, 8),   // the time of the event, fixed: nobody counts it afterwards
         label: ev[0], labelColor: ev[1], kind: kind,
         highlight: ex.side === 'away' ? 'right' : (ex.side === 'home' ? 'left' : ''),

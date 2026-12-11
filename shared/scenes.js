@@ -84,6 +84,11 @@ function sceneData(view) {
         homeColour: colour(l.color, COLOR.home), awayColour: colour(r.color, COLOR.away),
         images: { image: url(l.logo), image2: url(r.logo), image3: url(comp.logo) },
         clock: text(view.center, 8, '0\''),
+        // Match statistics from the provider (shots, fouls, possession) - only for bottom bar
+        stats: {
+            home: { shots: l.shots, fouls: l.fouls, possession: l.possession },
+            away: { shots: r.shots, fouls: r.fouls, possession: r.possession }
+        },
         // Only a goal (ours or against) gets the approved goal effects; a disallowed goal or a
         // card is still written on the scene, but without the crest pop and score bounce.
         ev: view.label ? { label: text(view.label, 32), colour: colour(view.labelColor, '1b6dd8'), side: scorer,
@@ -146,36 +151,39 @@ function corner(m, o, tm, ev) {
     return { v: 1, area: { w: boxW, h: h, anchor: anchor }, opacity: o.opacity, hold: tm.hold, els: els };
 }
 
-// Bottom bar: names and crests, result in the middle, event (or status) on a pill above it.
+// Bottom bar, the design the user approved on the TV: navy card, event pill and minute on top, crests, names in
+// capitals, big score, and up to three match numbers below (only those the provider really gave).
 function bar(m, o, tm, ev) {
-    var boxW = 1800, pillH = 56, barH = 190, scoreW = 280, logoW = 190;
-    var nameW = (boxW - scoreW - 2 * logoW) / 2, sx = nameW + logoW, pillW = 560, px = (boxW - pillW) / 2;
-    var els = [], tx = m.images.image3 ? px + 56 : px + 8, fx = !!(ev && ev.fx && ev.side);
-    add(els, { t: 'box', x: 0, y: pillH, w: nameW, h: barH, c: m.homeColour, pulse: pulse(ev, 'home', tm.n) });
-    add(els, { t: 'box', x: nameW, y: pillH, w: logoW, h: barH, c: COLOR.white });
-    add(els, { t: 'box', x: sx, y: pillH, w: scoreW, h: barH, c: COLOR.cell });
-    add(els, { t: 'box', x: sx + scoreW, y: pillH, w: logoW, h: barH, c: COLOR.white });
-    add(els, { t: 'box', x: sx + scoreW + logoW, y: pillH, w: nameW, h: barH, c: m.awayColour, pulse: pulse(ev, 'away', tm.n) });
-    add(els, { t: 'box', x: px, y: 0, w: pillW, h: pillH, c: COLOR.paper });
-    crest(els, m.images.image, 'image', m.homeColour, nameW + 10, pillH + 10, 170,
-        fx && ev.side === 'home' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
-    crest(els, m.images.image2, 'image2', m.awayColour, sx + scoreW + 10, pillH + 10, 170,
-        fx && ev.side === 'away' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
-    if (m.images.image3) { add(els, { t: 'img', x: px + 8, y: 8, w: 40, h: 40, src: 'image3' }); }
-    add(els, { t: 'text', x: 16, y: pillH, w: nameW - 32, h: barH, c: COLOR.white, s: 52, v: m.homeName });
-    add(els, { t: 'text', x: sx + scoreW + logoW + 16, y: pillH, w: nameW - 32, h: barH, c: COLOR.white, s: 52, v: m.awayName });
-    add(els, { t: 'text', x: sx, y: pillH, w: scoreW, h: barH, c: COLOR.white, s: 84,
-        v: m.homeScore + ' - ' + m.awayScore, anim: fx ? BOUNCE : undefined });
+    var W = 1050, STATS = [['shots', 'REMATES', 36], ['fouls', 'FALTAS', 455], ['possession', 'POSSE', 874]];
+    var st = m.stats, row = STATS.filter(function (k) { return given(st.home[k[0]]) && given(st.away[k[0]]); });
+    var H = row.length ? 210 : 160;
+    var fx = !!(ev && ev.fx && ev.side);
+    var els = [{ t: 'box', x: 0, y: 0, w: W, h: H, c: '0b1832', c2: '173560', r: 28 }];
+    if (row.length) { els.push({ t: 'box', x: 36, y: 150, w: 978, h: 3, c: '2a4a7a', r: 1 }); }
     if (ev) {
-        add(els, { t: 'box', x: px, y: 0, w: pillW, h: pillH, c: ev.colour, until: tm.until });
-        add(els, { t: 'text', x: px + 8, y: 0, w: pillW - 16, h: pillH,
-            c: bright(ev.colour) ? COLOR.cell : COLOR.white, s: 30, v: ev.label,
-            until: tm.until, anim: ev.fx ? slide(200, tm.until) : undefined });
-    } else {
-        add(els, { t: 'text', x: tx, y: 0, w: px + pillW - tx - 8, h: pillH, c: COLOR.cell, s: 30, v: m.clock });
+        add(els, { t: 'box', x: 355, y: 12, w: 230, h: 30, c: ev.colour, r: 14, until: tm.until });
+        add(els, { t: 'text', x: 359, y: 12, w: 222, h: 30, c: bright(ev.colour) ? COLOR.cell : COLOR.white, s: 20, v: ev.label, until: tm.until });
     }
-    return { v: 1, area: { w: boxW, h: pillH + barH, anchor: 'bc' }, opacity: o.opacity, hold: tm.hold, els: els };
+    add(els, { t: 'text', x: ev ? 595 : 420, y: 12, w: ev ? 120 : 210, h: 30, c: 'b9c8de', s: 24, v: m.clock });
+    add(els, { t: 'box', x: 36, y: 53, w: 90, h: 90, c: '3d5a85', r: 28 });
+    add(els, { t: 'box', x: 924, y: 53, w: 90, h: 90, c: '3d5a85', r: 28 });
+    crest(els, m.images.image, 'image', m.homeColour, 46, 63, 70,
+        fx && ev.side === 'home' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
+    crest(els, m.images.image2, 'image2', m.awayColour, 934, 63, 70,
+        fx && ev.side === 'away' ? { t: 'pop', at: 0.15, d: 0.8, n: 3, amp: 1.3, lift: 8 } : undefined);
+    add(els, { t: 'text', x: 140, y: 76, w: 273, h: 45, c: COLOR.white, s: 40, v: String(m.homeName).toUpperCase() });
+    add(els, { t: 'text', x: 637, y: 76, w: 273, h: 45, c: COLOR.white, s: 40, v: String(m.awayName).toUpperCase() });
+    add(els, { t: 'text', x: 420, y: 48, w: 210, h: 101, c: COLOR.white, s: 77,
+        v: m.homeScore + ' : ' + m.awayScore, anim: fx ? BOUNCE : undefined });
+    row.forEach(function (k) {
+        var unit = k[0] === 'possession' ? '%' : '';
+        add(els, { t: 'text', x: k[2], y: 156, w: 140, h: 26, c: COLOR.white, s: 22,
+            v: String(st.home[k[0]]).replace('%', '').slice(0, 3) + unit + ' - ' + String(st.away[k[0]]).replace('%', '').slice(0, 3) + unit });
+        add(els, { t: 'text', x: k[2], y: 183, w: 140, h: 18, c: 'b9c8de', s: 14, v: k[1] });
+    });
+    return { v: 1, area: { w: W, h: H, anchor: 'bc' }, opacity: o.opacity, hold: tm.hold, els: els };
 }
+function given(v) { return v !== undefined && v !== null && v !== ''; }
 
 // Strict checker, same rules as the hub (GET api -> scene). Nothing is corrected or invented.
 function animCheck(a, t, e, state) {
