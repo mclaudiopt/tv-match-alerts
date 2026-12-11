@@ -100,3 +100,7 @@ builders are copied from `shared/` and verified by `check-shared.ps1`. Tests: `n
 ## 1.0.4
 
 - New horizontal weather bar: now, next hours and next days, at the bottom.
+
+## 1.0.5
+
+- The weather bar has a title and waits up to 10 minutes for a free place.

@@ -322,12 +322,14 @@ function buildTv(v, o) {
     }
     if (!els.length) { return { ok: false, error: 'nothing to show' }; }
     hold = typeof o.hold === 'number' && o.hold % 1 === 0 && o.hold >= 3 && o.hold <= 3600 ? o.hold : 20;
-    scene = { v: 1, area: { w: x, h: 250, anchor: 'bc' }, opacity: 88, hold: hold,
-        els: [{ t: 'box', x: 0, y: 0, w: x, h: 250, c: '0b1832', c2: '173560', r: 28 }].concat(els) };
+    scene = { v: 1, area: { w: x, h: 300, anchor: 'bc' }, opacity: 88, hold: hold,
+        els: [{ t: 'box', x: 0, y: 0, w: x, h: 300, c: '0b1832', c2: '173560', r: 28 },
+            { t: 'text', x: 28, y: 12, w: 600, h: 44, c: COL.white, s: 32, v: en ? 'Weather' : 'Meteorologia', al: 'l' }]
+            .concat(els.map(function (e) { e.y += 50; return e; })) };
     r = scenes.validate(scene);
     if (!r.ok) { return { ok: false, error: r.error }; }
     key = String(o.key || 'weather').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 24) || 'weather';
-    return { ok: true, count: 1, list: [{ body: { scene: r.scene, lane: 'bar', replace: 'wx-' + key + '-1', ttl: hold + 30 },
+    return { ok: true, count: 1, list: [{ body: { scene: r.scene, lane: 'bar', replace: 'wx-' + key + '-1', ttl: 600 },
         bytes: r.bytes, elements: r.elements, lane: 'bar', hold: hold, kind: 'bar' }] };
 }
 

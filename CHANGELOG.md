@@ -44,3 +44,7 @@ Earlier releases are documented in `README.md` and `MELHORIAS.md` (the project k
 ## News 1.0.4
 
 - New horizontal weather bar.
+
+## News 1.0.5
+
+- Weather bar: title, waits for a free place.
