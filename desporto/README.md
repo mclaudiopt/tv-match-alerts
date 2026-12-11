@@ -1,6 +1,6 @@
 # Desporto (Vetro Shard)
 
-**Version 1.0.0.** This Shard sends **football** alerts — goals, opponent goals, cards, substitutions, disallowed
+**Version 1.0.1.** This Shard sends **football** alerts — goals, opponent goals, cards, substitutions, disallowed
 goals, kick-off, half-time, full time and the next-fixture warning — on top of whatever is running, through
 [Notification Center](https://github.com/mclaudiopt/tv-notification-center). Everything runs on the TV; no PC is needed
 at runtime.

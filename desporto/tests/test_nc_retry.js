@@ -101,16 +101,14 @@ function assert(ok, msg) { if (!ok) { throw new Error('FAILED: ' + msg); } conso
   assert(sent.length === 1, 'a 400 is never retried');
   s3.stop();
 
-  // At most three attempts (the first one plus two retries).
+  // At most ten attempts: a hub that is restarting or updating for a few minutes does not lose the notice.
   var s4 = make(); s4.start(); sent = [];
-  answers = [{ code: 500, body: {} }, { code: 500, body: {} }, { code: 500, body: {} }];
+  answers = [];
+  for (var k = 0; k < 12; k++) { answers.push({ code: 500, body: {} }); }
   await test(s4); await pause();
+  for (var t = 2; t <= 10; t++) { advance(31000); await pause(); assert(sent.length === t, "attempt " + t); }
   advance(31000); await pause();
-  assert(sent.length === 2, 'second attempt after the first 5xx');
-  advance(31000); await pause();
-  assert(sent.length === 3, 'third attempt after the second 5xx');
-  advance(31000); await pause();
-  assert(sent.length === 3, 'there is no fourth attempt');
+  assert(sent.length === 10, "there is no eleventh attempt");
   s4.stop();
 
   // A retry is never sent after the ttl of the original notification.

@@ -707,6 +707,13 @@ module.exports = function (ctx) {
         var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(a.startsAt || ''));
         return a.source === 'ANEPC' && m ? m[3] + '-' + m[2] + '-' + m[1] : 0;
     }
+    // One replace key per warning, so a warning does not cover another one from the same source.
+    function civKey(a) {
+        var t = String(a.id || a.key || (a.title + '|' + a.message + '|' + a.type)), h = 0, i;
+        for (i = 0; i < t.length; i++) { h = (h * 31 + t.charCodeAt(i)) | 0; }
+        return String(a.source || '').slice(0, 10) + '-' + (h >>> 0).toString(36);
+    }
+
     function civAnnounce(a, c, test, opts) {
         opts = opts || {};
         var lv = a.level, icon = (lv === 'red') ? E.no : E.warn;
@@ -731,7 +738,7 @@ module.exports = function (ctx) {
             sc = civscene.build({
                 level: lv === 'warn' ? 'warn' : lv, head: (a.source === 'IPMA' ? 'Prote\u00E7\u00E3o Civil' : a.source),
                 symbol: !!symbol, title: a.title, text: (a.message || a.type || ''), where: (a.source + ' \u00B7 ' + (civDistrictName(c) || ''))
-            }, { hold: hold, key: String(opts.key || a.source || '') });
+            }, { hold: hold, key: String(opts.key || civKey(a)) });
             if (sc.ok) { seq = sc; } else { addLog('civ', 'scene', 'scene not sent: ' + sc.error); }
         }
         // Civil-protection warnings are not routine: NC 0.13+ shows high priority even in quiet hours.

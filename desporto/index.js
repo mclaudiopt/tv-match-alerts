@@ -106,7 +106,7 @@ var VIEW_EVENTS = {
 };
 var LEAGUE_LOGOS = { 'por.1': '14' };   // ESPN league slug -> id of its logo (loaded at run time, never stored)
 function viewColour(c) { c = String(c == null ? '' : c).replace(/^#/, '').toLowerCase(); return /^[0-9a-f]{6}$/.test(c) ? c : ''; }
-function viewShort(t) { var s = String(t.short || '').replace(/s/g, '').slice(0, 4); return s || String(t.name || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(); }
+function viewShort(t) { var s = String(t.short || '').replace(/\s/g, '').slice(0, 4); return s || String(t.name || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(); }
 // `logoFor(id)` gives the address of a club emblem (or ''); `ex` is the event: { minute, side: 'home'|'away', league }.
 function matchView(m, kind, ex, logoFor) {
     ex = ex || {}; m = m || {};
@@ -191,6 +191,7 @@ module.exports = function (ctx) {
     function afTeams(l, cb) { return afApi.afTeams(l, cb); }
 
     // One banner per event, even when both clubs of the match are followed.
+    var ledger = {};               // per watch: goals told by the events before the score moved, and by the score before the events
     function once(key) {
         var now = Date.now();
         if (seenEvent[key] && now - seenEvent[key] < 600000) { return false; }
@@ -594,25 +595,24 @@ module.exports = function (ctx) {
         }
         // Two goals between polls: announce every new one, not just the first. The baseline is
         // already advanced above, so anything not announced here would be lost for good.
-        for (i = 0; i < goals.length; i++) {
-            ev = goals[i];
-            if (w.alerts.goal) { announceEvent(ev, w, m); }
+        // The score and the goal events arrive at different times: each goal is told once, by whichever comes first.
+        var led = ledger[w.key] || (ledger[w.key] = { byScore: 0, byEvent: 0 });
+        var late = Math.min(led.byScore, goals.length), ourUp = Math.max(0, us.score - prev.our), theirUp = Math.max(0, them.score - prev.opp);
+        led.byScore -= late;
+        led.byEvent += goals.length - late;
+        for (i = late; i < goals.length; i++) {
+            if (w.alerts.goal) { announceEvent(goals[i], w, m); }
         }
-        if (!goals.length && us.score > prev.our && w.alerts.goal && once('st|' + m.id + '|goal')) {
-            // The scoreboard changed before the event details arrived: reuse a goal with a scorer
-            // from the summary if one is already known, so the banner still says who scored.
-            var sg = null, si;
-            for (si = 0; si < m.events.length; si++) {
-                if (m.events[si].kind === 'goal' && m.events[si].player) { sg = m.events[si]; break; }
-            }
-            announce('goal', w, m, sg ? { player: sg.player, minute: sg.minute } : {});
-        } else if (!goals.length && them.score > prev.opp && w.alerts.goal && once('st|' + m.id + '|against')) {
-            var so = null, sj;
-            for (sj = 0; sj < m.events.length; sj++) {
-                if (m.events[sj].kind === 'goal' && m.events[sj].player) { so = m.events[sj]; break; }
-            }
-            announce('against', w, m, { team: them.short, player: so ? so.player : '', minute: so ? so.minute : '' });
+        var told = Math.min(led.byEvent, ourUp + theirUp), rest = ourUp + theirUp - told;
+        led.byEvent -= told;
+        if (rest > 0) {
+            // The scoreboard moved before the event details arrived: say the score, without guessing the scorer.
+            led.byScore += rest;
+            var scoreKey = 'st|' + m.id + '|goal|' + m.home.score + '-' + m.away.score;
+            if (w.alerts.goal && ourUp && once(scoreKey)) { announce('goal', w, m, {}); }
+            else if (w.alerts.goal && theirUp && once(scoreKey)) { announce('against', w, m, { team: them.short, player: '', minute: '' }); }
         }
+        if (us.score < prev.our || them.score < prev.opp) { led.byScore = 0; led.byEvent = 0; }
         if ((us.score < prev.our || them.score < prev.opp) && w.alerts.varNo && once('st|' + m.id + '|var')) {
             announce('var', w, m);
         }

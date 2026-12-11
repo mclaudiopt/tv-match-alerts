@@ -58,7 +58,7 @@ module.exports = function createCore(host) {
     var MAX_BODY = 32768, MAX_HTTP = 5000000, MAX_LOG = 60;
     var SCENE_HOLD = 12;           // fallback scene hold when the scene does not say its own
     var BANNER_MAX_MIN = 4, BANNER_GAP = 1000, BANNER_QUEUE_MAX = 12;
-    var NC_TRIES = 3, NC_WAIT = 30000, NC_RETRY_MAX = 300000;
+    var NC_TRIES = 10, NC_WAIT = 30000, NC_RETRY_MAX = 300000;
     var SOURCE = host.source || 'tv-alerts';
 
     // ---- state ----------------------------------------------------------------------------------------------------------------
